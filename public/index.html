@@ -1,0 +1,358 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AgriVoice Connect + 3D IoT</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <div class="logo-box">🌾</div>
+      <div>
+        <h1 id="brandTitle" data-i18n="brandTitle">AgriVoice Connect (AgriVoice + 3D IoT)</h1>
+        <p id="brandSub" data-i18n="brandSub">Voice & ESP32 Sensor-Connected 3D Smart Farming & Direct Marketplace</p>
+      </div>
+    </div>
+    <div class="topbar-actions">
+      <button id="cartBtn" class="btn-cart" onclick="toggleCart()">🛒 <span data-i18n="cartBtn">Cart</span> <span id="cartCount">0</span></button>
+      <div class="lang-switch">
+        <button onclick="setLanguage('ta')" id="lang-ta">தமிழ்</button>
+        <button onclick="setLanguage('en')" id="lang-en" class="active">English</button>
+        <button onclick="setLanguage('hi')" id="lang-hi">हिन्दी</button>
+      </div>
+      <button id="logoutBtn" class="btn-danger hidden" onclick="logout()" data-i18n="logoutBtn">Logout</button>
+    </div>
+  </header>
+
+  <!-- Voice Assistant Banner -->
+  <section class="voice-bar">
+    <div class="voice-info">
+      <p id="voicePrompt" data-i18n="voicePrompt">Press "Start Voice" to speak in Tamil, English, or Hindi (e.g., "Check farm status", "Show orders", "Logout")</p>
+      <div id="voiceTranscript" class="transcript"></div>
+    </div>
+    <div class="voice-controls">
+      <button class="btn-orange" onclick="startVoiceRecognition()" data-i18n="startVoiceBtn">🎙️ Start Voice</button>
+      <button class="btn-dark" onclick="speakFarmSummary()" data-i18n="speakStatusBtn">🔊 Speak Farm Status</button>
+    </div>
+  </section>
+
+  <!-- Auth Section -->
+  <main id="authSection" class="auth-grid">
+    <!-- Login Box -->
+    <div class="card" id="loginCard">
+      <h2 data-i18n="loginHeading">🔐 Account Login</h2>
+      <label data-i18n="selectRoleLabel">Select Login Role</label>
+      <select id="loginRole" onchange="updateLoginRoleUI()">
+        <option value="farmer" data-i18n="roleFarmer">Farmer (Farmer ID / Email)</option>
+        <option value="buyer" data-i18n="roleBuyer">Buyer (Email ID Mandatory)</option>
+        <option value="delivery" data-i18n="roleDelivery">Delivery Person (Email ID Mandatory)</option>
+        <option value="admin" data-i18n="roleAdmin">Admin (Email ID / Phone)</option>
+      </select>
+
+      <label id="loginIdLabel" data-i18n="idOrPhoneLabel">Farmer ID or Registered Email ID</label>
+      <input type="text" id="loginIdentifier" placeholder="e.g., SEC25SC059 or farmer@gmail.com" />
+
+      <label data-i18n="passwordLabel">Password</label>
+      <input type="password" id="loginPassword" placeholder="Enter password" />
+
+      <div class="forgot-link-row">
+        <button type="button" class="link-btn" onclick="openForgotPasswordModal()" data-i18n="forgotLink">
+          🔑 Forgot Password? (Verify via Email OTP)
+        </button>
+      </div>
+
+      <button class="btn-green full-width" onclick="handleLogin()" data-i18n="loginBtn">Login</button>
+      <div class="note-box" data-i18n="loginNote">
+        📧 Buyers & Delivery Partners log in using their mandatory Email ID so 6-digit OTP password reset works instantly and for free!
+      </div>
+    </div>
+
+    <!-- Registration Box -->
+    <div class="card">
+      <h2 data-i18n="regHeading">📝 New Registration (Buyers & Delivery Partners Only)</h2>
+      <div class="warn-box" data-i18n="regWarn">
+        ⚠️ Farmers and Admins cannot self-register here. Admin creates the Farmer ID. Buyers & Delivery Partners must register with a valid Email ID for login and OTP recovery.
+      </div>
+
+      <label data-i18n="regAsLabel">Register As</label>
+      <select id="regRole">
+        <option value="buyer" data-i18n="roleBuyer">Buyer (வாங்குபவர்)</option>
+        <option value="delivery" data-i18n="roleDelivery">Delivery Person (விநியோகஸ்தர்)</option>
+      </select>
+
+      <label data-i18n="fullNameLabel">Full Name *</label>
+      <input type="text" id="regName" placeholder="Your full name" required />
+
+      <label data-i18n="emailLabel">Email ID (Mandatory for Login & OTP) *</label>
+      <input type="email" id="regEmail" placeholder="yourname@gmail.com" required />
+
+      <label data-i18n="phoneLabel">Phone Number (For Delivery Contact) *</label>
+      <input type="text" id="regPhone" placeholder="10-digit mobile number" required />
+
+      <label data-i18n="addressLabel">Delivery / Home Address *</label>
+      <input type="text" id="regAddress" placeholder="Street, Village/City, Pincode" required />
+
+      <label data-i18n="createPassLabel">Create Password *</label>
+      <input type="password" id="regPassword" placeholder="Create password" required />
+
+      <button class="btn-green full-width" onclick="handleRegister()" data-i18n="regBtn">Register Now</button>
+    </div>
+  </main>
+
+  <!-- Forgot Password Free Email OTP Modal -->
+  <div id="forgotModal" class="modal-overlay hidden">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3 data-i18n="fpTitle">🔑 Reset Password via Email OTP</h3>
+        <button class="btn-dark" onclick="closeForgotPasswordModal()">✕</button>
+      </div>
+
+      <label data-i18n="selectRoleLabel">Select Your Role</label>
+      <select id="fpRole" onchange="updateFpRoleUI()">
+        <option value="farmer" data-i18n="roleFarmer">Farmer (விவசாயி)</option>
+        <option value="buyer" data-i18n="roleBuyer">Buyer (வாங்குபவர்)</option>
+        <option value="delivery" data-i18n="roleDelivery">Delivery Person (விநியோகஸ்தர்)</option>
+        <option value="admin" data-i18n="roleAdmin">Admin (அட்மின்)</option>
+      </select>
+
+      <label id="fpIdLabel">Registered Email ID (or Farmer ID)</label>
+      <input type="text" id="fpIdentifier" placeholder="yourname@gmail.com" />
+
+      <button class="btn-orange full-width" id="sendOtpBtn" onclick="sendForgotOtp()" data-i18n="sendOtpBtn">📧 Send 6-Digit Email OTP</button>
+
+      <div id="fpOtpMessage" class="note-box hidden"></div>
+
+      <div id="fpStep2" class="hidden">
+        <label data-i18n="enterOtpLabel">Enter 6-Digit OTP from Email</label>
+        <input type="text" id="fpOtpInput" maxlength="6" placeholder="Enter 6-digit OTP" />
+
+        <label data-i18n="newPassLabel">Create New Password</label>
+        <input type="password" id="fpNewPassword" placeholder="Enter new password" />
+
+        <label data-i18n="confirmPassLabel">Confirm New Password</label>
+        <input type="password" id="fpConfirmPassword" placeholder="Re-enter new password" />
+
+        <button class="btn-green full-width" onclick="submitPasswordReset()" data-i18n="verifyOtpBtn">✅ Verify OTP & Update Password</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Logged-In Dashboard -->
+  <section id="dashboardSection" class="hidden">
+    <div class="user-banner card">
+      <div>
+        <h2 id="welcomeUser">Welcome!</h2>
+        <p id="userMeta"></p>
+      </div>
+      <div id="liveAlertBadge" class="badge-safe" data-i18n="systemOnline">🟢 System Online</div>
+    </div>
+
+    <!-- Farmer & IoT Telemetry Section -->
+    <div id="farmerPanel" class="hidden">
+      <div class="card iot-panel">
+        <div class="panel-header">
+          <div>
+            <h2 data-i18n="iotHeading">📡 Live ESP32 Hardware & 3D Farm Link</h2>
+            <p data-i18n="iotSub">Real-time telemetry from Uzhavan ESP32 sensor node: Soil, Climate, Wildlife Perimeter, Soil pH/NPK & Pest Advisory</p>
+          </div>
+          <div class="btn-group">
+            <button class="btn-teal" onclick="fetchIoTData()" data-i18n="refreshSensorBtn">🔄 Refresh Sensor</button>
+            <button class="btn-gold" onclick="simulateIoTData()" data-i18n="simulateBtn">⚡ Simulate ESP32 Data</button>
+          </div>
+        </div>
+
+        <div class="sensor-grid">
+          <div class="sensor-card">
+            <div class="sensor-label" data-i18n="lblMoisture">💧 SOIL MOISTURE</div>
+            <div class="sensor-value" id="soilMoistureVal">47 %</div>
+            <div class="sensor-sub" id="linkedFarmerSub">Linked Farmer: SEC25SC059</div>
+          </div>
+
+          <div class="sensor-card">
+            <div class="sensor-label" data-i18n="lblTemp">🌡️ TEMPERATURE</div>
+            <div class="sensor-value" id="tempVal">27.3 °C</div>
+            <div class="sensor-sub">DHT11 Field Sensor</div>
+          </div>
+
+          <div class="sensor-card">
+            <div class="sensor-label" data-i18n="lblHumidity">☁️ AIR HUMIDITY</div>
+            <div class="sensor-value" id="humidityVal">60.8 %</div>
+            <div class="sensor-sub">Ambient Microclimate</div>
+          </div>
+
+          <div class="sensor-card">
+            <div class="sensor-label" data-i18n="lblPump">🚰 WATER PUMP STATUS</div>
+            <div class="sensor-value" id="pumpVal">OFF</div>
+            <div class="sensor-sub" id="pumpSub">Soil moisture is healthy.</div>
+          </div>
+
+          <div class="sensor-card" id="wildlifeCard">
+            <div class="sensor-label" data-i18n="lblWildlife">🐗 WILDLIFE INTRUSION</div>
+            <div class="sensor-value" id="wildlifeVal">CLEAR</div>
+            <div class="sensor-sub" id="wildlifeSub">PIR Perimeter Safe</div>
+          </div>
+
+          <div class="sensor-card">
+            <div class="sensor-label" data-i18n="lblSoilHealth">🌱 SOIL HEALTH (pH / NPK)</div>
+            <div class="sensor-value" id="soilPhVal">6.5 pH</div>
+            <div class="sensor-sub" id="soilNpkSub">Optimal (N:P:K Balanced)</div>
+          </div>
+
+          <div class="sensor-card" id="pestCard">
+            <div class="sensor-label" data-i18n="lblPestRisk">🐛 PEST RISK ADVISORY</div>
+            <div class="sensor-value" id="pestVal">LOW</div>
+            <div class="sensor-sub" id="pestSub">Microclimate Normal</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Farmer Add Crop Form WITH PHOTO UPLOAD -->
+      <div class="card">
+        <h3 data-i18n="addCropHeading">🌾 List Fresh Harvest on Direct Marketplace (with Crop Photo)</h3>
+        <div class="crop-form-grid">
+          <div>
+            <label data-i18n="cropNameLbl">Crop Name</label>
+            <input type="text" id="cropName" placeholder="e.g., Organic Tomatoes / தக்காளி" />
+          </div>
+          <div>
+            <label data-i18n="cropCategoryLbl">Category</label>
+            <select id="cropCategory">
+              <option value="Vegetables">Vegetables (காய்கறிகள்)</option>
+              <option value="Fruits">Fruits (பழங்கள்)</option>
+              <option value="Grains">Grains & Rice (தானியங்கள்)</option>
+              <option value="Spices">Spices (மசாலா)</option>
+            </select>
+          </div>
+          <div>
+            <label data-i18n="cropPriceLbl">Price per kg (₹)</label>
+            <input type="number" id="cropPrice" placeholder="e.g., 40" />
+          </div>
+          <div>
+            <label data-i18n="cropStockLbl">Available Stock (kg)</label>
+            <input type="number" id="cropStock" placeholder="e.g., 100" />
+          </div>
+          <div>
+            <label data-i18n="cropPhotoLbl">📸 Upload Crop Photo</label>
+            <input type="file" id="cropPhotoInput" accept="image/*" onchange="previewCropPhoto(event)" />
+          </div>
+          <div>
+            <label data-i18n="cropEmojiLbl">Fallback Emoji</label>
+            <input type="text" id="cropEmoji" placeholder="🍅" value="🌾" />
+          </div>
+        </div>
+
+        <div id="cropPhotoPreviewBox" class="photo-preview-box hidden">
+          <img id="cropPhotoPreviewImg" src="" alt="Crop Preview" />
+          <button type="button" class="btn-danger" onclick="clearCropPhoto()">✕ Remove Photo</button>
+        </div>
+
+        <button class="btn-green full-width" onclick="addProduct()" data-i18n="publishCropBtn">+ Publish Crop to Marketplace</button>
+      </div>
+    </div>
+
+    <!-- Admin Panel -->
+    <div id="adminPanel" class="hidden card">
+      <div class="panel-header">
+        <div>
+          <h2 data-i18n="adminHeading">🛡️ Admin Control Panel — Provision Farmers & Manage Users</h2>
+          <p data-i18n="adminSub">Create Farmer IDs, Delivery Partners, or Admins and test Gmail OTP linking.</p>
+        </div>
+        <div class="btn-group">
+          <button class="btn-orange" onclick="testEmailSetup()">📧 Test Gmail OTP Connection</button>
+          <button class="btn-teal" onclick="loadAdminUsers()">🔄 Refresh Users</button>
+        </div>
+      </div>
+
+      <div id="adminStatsBar" class="stats-row"></div>
+
+      <div class="crop-form-grid">
+        <div>
+          <label>Role</label>
+          <select id="adminNewRole">
+            <option value="farmer">Farmer (விவசாயி)</option>
+            <option value="delivery">Delivery Person (விநியோகஸ்தர்)</option>
+            <option value="buyer">Buyer (வாங்குபவர்)</option>
+            <option value="admin">Admin (அட்மின்)</option>
+          </select>
+        </div>
+        <div>
+          <label>Full Name *</label>
+          <input type="text" id="adminNewName" placeholder="Full Name" />
+        </div>
+        <div>
+          <label>Email ID (Mandatory for Buyer/Delivery & OTP) *</label>
+          <input type="email" id="adminNewEmail" placeholder="user@gmail.com" />
+        </div>
+        <div>
+          <label>Phone Number *</label>
+          <input type="text" id="adminNewPhone" placeholder="10-digit Mobile" />
+        </div>
+        <div>
+          <label>Farmer ID (For Farmers)</label>
+          <input type="text" id="adminNewFarmerId" placeholder="e.g., SEC25SC060" />
+        </div>
+        <div>
+          <label>Address / Village</label>
+          <input type="text" id="adminNewAddress" placeholder="Village / District" />
+        </div>
+        <div>
+          <label>Initial Password *</label>
+          <input type="text" id="adminNewPassword" placeholder="Initial Password" />
+        </div>
+      </div>
+      <button class="btn-green full-width" onclick="adminCreateUser()" data-i18n="createUserBtn">+ Create User Account</button>
+
+      <h3 style="margin-top:20px;">👥 Registered Users Directory</h3>
+      <div id="adminUsersList" class="orders-grid"></div>
+    </div>
+
+    <!-- Delivery Person Live Dispatch Board -->
+    <div id="deliveryPanel" class="hidden card">
+      <div class="panel-header">
+        <div>
+          <h2 data-i18n="deliveryHeading">🚚 Live Delivery Dispatch & Atomic Order Lock</h2>
+          <p data-i18n="deliverySub">Click Claim Order to exclusively lock a delivery. Once claimed, Farmer & Buyer contact numbers unlock automatically.</p>
+        </div>
+        <button class="btn-teal" onclick="loadOrders()">🔄 Refresh Orders</button>
+      </div>
+      <div id="deliveryOrdersList" class="orders-grid"></div>
+    </div>
+
+    <!-- Active Orders View -->
+    <div id="generalOrdersPanel" class="card">
+      <div class="panel-header">
+        <h2 data-i18n="ordersHeading">📦 Order Tracking & Delivery Status</h2>
+        <button class="btn-teal" onclick="loadOrders()">🔄 Refresh</button>
+      </div>
+      <div id="generalOrdersList" class="orders-grid"></div>
+    </div>
+  </section>
+
+  <!-- Direct Farm Marketplace -->
+  <section class="card marketplace-section">
+    <h2 data-i18n="marketHeading">🛒 Direct From Farm — Marketplace (Cash on Delivery)</h2>
+    <p data-i18n="marketSub">Buy fresh produce directly from verified AgriVoice farmers with real-time delivery tracking.</p>
+    <div id="productsGrid" class="products-grid"></div>
+  </section>
+
+  <!-- Cart Drawer -->
+  <aside id="cartDrawer" class="cart-drawer hidden">
+    <div class="cart-header">
+      <h3 data-i18n="basketTitle">🛒 Your Farm Basket</h3>
+      <button onclick="toggleCart()">✕</button>
+    </div>
+    <div id="cartItems"></div>
+    <div class="cart-footer">
+      <label data-i18n="addressLabel">Delivery Address</label>
+      <input type="text" id="checkoutAddress" placeholder="Enter full delivery address" />
+      <p class="cart-total">Total: ₹<span id="cartTotal">0</span></p>
+      <button class="btn-green full-width" onclick="checkoutOrder()" data-i18n="placeOrderBtn">Place Order (COD)</button>
+    </div>
+  </aside>
+
+  <script src="app.js"></script>
+  <script src="shop.js"></script>
+</body>
+</html>

@@ -1,0 +1,19 @@
+{
+  "name": "agri-voice-3d-iot",
+  "version": "3.9.0",
+  "description": "AgriVoice Connect + 3D IoT Complete Platform: Mandatory Email Login & Free Gmail OTP Verification for Buyers, Delivery Persons, Farmers & Admins, Full Tamil/English/Hindi UI, Crop Photo Upload, 3D Farm Telemetry & Atomic Delivery Lock",
+  "main": "server.js",
+  "scripts": {
+    "build": "echo 'No build step needed'",
+    "start": "node server.js"
+  },
+  "dependencies": {
+    "@supabase/supabase-js": "^2.45.0",
+    "bcryptjs": "^2.4.3",
+    "cors": "^2.8.5",
+    "dotenv": "^16.4.5",
+    "express": "^4.19.2",
+    "jsonwebtoken": "^9.0.2",
+    "nodemailer": "^6.9.15"
+  }
+}
