@@ -244,7 +244,67 @@ app.post('/api/reset-password', async (req, res) => {
 });
 
 // ============================================================
-// 2. PRODUCTS ROUTES
+// 2. ADMIN USER MANAGEMENT (VIEW / EDIT / DELETE ALL USERS)
+// ============================================================
+app.get('/api/users', async (req, res) => {
+  try {
+    const { data, error } = await supabase
+      .from('users')
+      .select('id, name, email, phone, role, address, created_at')
+      .order('created_at', { ascending: false });
+
+    if (error) return res.status(500).json({ error: error.message, users: [] });
+    return res.json({ success: true, users: data || [] });
+  } catch (err) {
+    return res.status(500).json({ error: err.message, users: [] });
+  }
+});
+
+app.put('/api/users/:id', async (req, res) => {
+  try {
+    const actorRole = String(req.user?.role || req.body.actor_role || '').toUpperCase();
+    if (actorRole !== 'ADMIN') {
+      return res.status(403).json({ error: 'Only Admin can edit user accounts.' });
+    }
+
+    const updates = {};
+    if (req.body.name !== undefined) updates.name = String(req.body.name).trim();
+    if (req.body.email !== undefined) updates.email = String(req.body.email).trim().toLowerCase();
+    if (req.body.phone !== undefined) updates.phone = String(req.body.phone).trim();
+    if (req.body.role !== undefined) updates.role = String(req.body.role).trim().toUpperCase();
+    if (req.body.address !== undefined) updates.address = String(req.body.address).trim();
+
+    const { data, error } = await supabase
+      .from('users')
+      .update(updates)
+      .eq('id', req.params.id)
+      .select('id, name, email, phone, role, address, created_at')
+      .single();
+
+    if (error) return res.status(500).json({ error: error.message });
+    return res.json({ success: true, user: data });
+  } catch (err) {
+    return res.status(500).json({ error: err.message });
+  }
+});
+
+app.delete('/api/users/:id', async (req, res) => {
+  try {
+    const actorRole = String(req.user?.role || req.query.actor_role || '').toUpperCase();
+    if (actorRole !== 'ADMIN') {
+      return res.status(403).json({ error: 'Only Admin can delete user accounts.' });
+    }
+
+    const { error } = await supabase.from('users').delete().eq('id', req.params.id);
+    if (error) return res.status(500).json({ error: error.message });
+    return res.json({ success: true });
+  } catch (err) {
+    return res.status(500).json({ error: err.message });
+  }
+});
+
+// ============================================================
+// 3. PRODUCTS ROUTES (FARMER & ADMIN EDIT / DELETE PERMISSIONS)
 // ============================================================
 app.get('/api/products', async (req, res) => {
   try {
@@ -292,8 +352,87 @@ app.post('/api/products', async (req, res) => {
   }
 });
 
+// Farmer (for their own crops) or Admin (for any crop) can EDIT crop details
+app.put('/api/products/:id', async (req, res) => {
+  try {
+    const productId = req.params.id;
+    const actorRole = String(req.user?.role || req.body.actor_role || '').toUpperCase();
+    const actorId = String(req.user?.id || req.body.actor_id || '').trim();
+
+    const { data: existing, error: fetchErr } = await supabase
+      .from('products')
+      .select('*')
+      .eq('id', productId)
+      .single();
+
+    if (fetchErr || !existing) {
+      return res.status(404).json({ error: 'Crop not found.' });
+    }
+
+    const isOwnerFarmer =
+      actorRole === 'FARMER' && (!existing.farmer_id || String(existing.farmer_id) === actorId);
+
+    if (actorRole !== 'ADMIN' && !isOwnerFarmer) {
+      return res.status(403).json({ error: 'You only have permission to edit your own crops.' });
+    }
+
+    const updates = {};
+    if (req.body.name !== undefined) updates.name = String(req.body.name).trim();
+    if (req.body.price !== undefined) updates.price = Number(req.body.price);
+    if (req.body.quantity !== undefined) updates.quantity = Number(req.body.quantity);
+    if (req.body.unit !== undefined) updates.unit = String(req.body.unit).trim();
+    if (req.body.image_url !== undefined) updates.image_url = String(req.body.image_url).trim();
+    if (req.body.farmer_name !== undefined) updates.farmer_name = String(req.body.farmer_name).trim();
+    if (req.body.farmer_phone !== undefined) updates.farmer_phone = String(req.body.farmer_phone).trim();
+
+    const { data, error } = await supabase
+      .from('products')
+      .update(updates)
+      .eq('id', productId)
+      .select()
+      .single();
+
+    if (error) return res.status(500).json({ error: error.message });
+    return res.json({ success: true, product: data });
+  } catch (err) {
+    return res.status(500).json({ error: err.message });
+  }
+});
+
+// Farmer (for their own crops) or Admin (for any crop) can DELETE crop details
+app.delete('/api/products/:id', async (req, res) => {
+  try {
+    const productId = req.params.id;
+    const actorRole = String(req.user?.role || req.query.actor_role || '').toUpperCase();
+    const actorId = String(req.user?.id || req.query.actor_id || '').trim();
+
+    const { data: existing, error: fetchErr } = await supabase
+      .from('products')
+      .select('*')
+      .eq('id', productId)
+      .single();
+
+    if (fetchErr || !existing) {
+      return res.status(404).json({ error: 'Crop not found.' });
+    }
+
+    const isOwnerFarmer =
+      actorRole === 'FARMER' && (!existing.farmer_id || String(existing.farmer_id) === actorId);
+
+    if (actorRole !== 'ADMIN' && !isOwnerFarmer) {
+      return res.status(403).json({ error: 'You only have permission to delete your own crops.' });
+    }
+
+    const { error } = await supabase.from('products').delete().eq('id', productId);
+    if (error) return res.status(500).json({ error: error.message });
+    return res.json({ success: true });
+  } catch (err) {
+    return res.status(500).json({ error: err.message });
+  }
+});
+
 // ============================================================
-// 3. CROSS-ROLE ORDERS & DELIVERY VISIBILITY ROUTES
+// 4. CROSS-ROLE ORDERS, DELIVERY LOCK & ADMIN FULL EDIT/DELETE
 // ============================================================
 app.post('/api/orders', async (req, res) => {
   try {
@@ -392,7 +531,6 @@ app.post('/api/orders', async (req, res) => {
   }
 });
 
-// Returns orders cleanly for BUYER, FARMER, DELIVERY, and ADMIN without PostgREST join crashes
 app.get('/api/orders', async (req, res) => {
   try {
     const role = String(req.query.role || req.user?.role || '').trim().toUpperCase();
@@ -442,7 +580,6 @@ app.get('/api/orders', async (req, res) => {
           (o.items || []).some((it) => String(it.farmer_id || '') === userId)
       );
     } else if (role === 'DELIVERY') {
-      // Delivery partners see all open unclaimed orders + orders they personally claimed
       filtered = enriched.filter((o) => {
         const assignee = String(o.delivery_person_id || o.claimed_by || '').trim();
         return !assignee || (userId && assignee === userId);
@@ -450,10 +587,69 @@ app.get('/api/orders', async (req, res) => {
     }
     // ADMIN receives all orders
 
-    // Return both top-level array compatibility and { orders } object
     return res.json({ success: true, orders: filtered });
   } catch (err) {
     return res.status(500).json({ error: err.message, orders: [] });
+  }
+});
+
+// Admin Full Order Edit
+app.put('/api/orders/:id', async (req, res) => {
+  try {
+    const actorRole = String(req.user?.role || req.body.actor_role || '').toUpperCase();
+    if (actorRole !== 'ADMIN') {
+      return res.status(403).json({ error: 'Only Admin can edit full order details.' });
+    }
+
+    const updates = { updated_at: new Date().toISOString() };
+    if (req.body.buyer_name !== undefined) updates.buyer_name = String(req.body.buyer_name).trim();
+    if (req.body.buyer_phone !== undefined) updates.buyer_phone = String(req.body.buyer_phone).trim();
+    if (req.body.address !== undefined) {
+      updates.address = String(req.body.address).trim();
+      updates.delivery_address = String(req.body.address).trim();
+    }
+    if (req.body.total_amount !== undefined) updates.total_amount = Number(req.body.total_amount);
+    if (req.body.status !== undefined) {
+      updates.status = String(req.body.status).trim();
+      updates.delivery_status = String(req.body.status).trim();
+    }
+    if (req.body.delivery_person_name !== undefined) {
+      updates.delivery_person_name = String(req.body.delivery_person_name).trim();
+      updates.claimed_by_name = String(req.body.delivery_person_name).trim();
+    }
+    if (req.body.delivery_person_phone !== undefined) {
+      updates.delivery_person_phone = String(req.body.delivery_person_phone).trim();
+      updates.claimed_by_phone = String(req.body.delivery_person_phone).trim();
+    }
+
+    const { data, error } = await supabase
+      .from('orders')
+      .update(updates)
+      .eq('id', req.params.id)
+      .select()
+      .single();
+
+    if (error) return res.status(500).json({ error: error.message });
+    return res.json({ success: true, order: data });
+  } catch (err) {
+    return res.status(500).json({ error: err.message });
+  }
+});
+
+// Admin Delete Order
+app.delete('/api/orders/:id', async (req, res) => {
+  try {
+    const actorRole = String(req.user?.role || req.query.actor_role || '').toUpperCase();
+    if (actorRole !== 'ADMIN') {
+      return res.status(403).json({ error: 'Only Admin can delete orders.' });
+    }
+
+    await supabase.from('order_items').delete().eq('order_id', req.params.id);
+    const { error } = await supabase.from('orders').delete().eq('id', req.params.id);
+    if (error) return res.status(500).json({ error: error.message });
+    return res.json({ success: true });
+  } catch (err) {
+    return res.status(500).json({ error: err.message });
   }
 });
 
@@ -530,7 +726,7 @@ app.patch('/api/orders/:id/status', handleStatusUpdate);
 app.post('/api/orders/:id/status', handleStatusUpdate);
 
 // ============================================================
-// 4. IOT TELEMETRY ROUTES
+// 5. IOT TELEMETRY ROUTES
 // ============================================================
 app.post('/api/iot/readings', async (req, res) => {
   try {
