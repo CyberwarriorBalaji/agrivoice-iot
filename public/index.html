@@ -307,31 +307,6 @@
       gap: 8px;
     }
 
-    /* Wildlife Intrusion Alert Banner */
-    .wildlife-banner {
-      margin-top: 10px;
-      background: #7f1d1d;
-      border: 1px solid #ef4444;
-      border-radius: 8px;
-      padding: 10px 14px;
-      color: #fef2f2;
-      font-weight: 700;
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      justify-content: space-between;
-      gap: 8px;
-    }
-
-    .wildlife-badge {
-      font-size: 0.78rem;
-      background: #ef4444;
-      color: #ffffff;
-      padding: 3px 8px;
-      border-radius: 6px;
-      text-transform: uppercase;
-    }
-
     /* 3D IoT Telemetry Strip */
     .telemetry-strip {
       display: grid;
@@ -715,7 +690,7 @@
       </div>
     </div>
 
-    <!-- 2. WELCOME USER & SYSTEM ONLINE / IOT TELEMETRY + WILDLIFE ALERT -->
+    <!-- 2. WELCOME USER & SYSTEM ONLINE / IOT TELEMETRY -->
     <div class="panel">
       <h2 id="welcomeHeading" style="font-size:1.3rem;">Welcome</h2>
       <p id="userDetailsLine" style="font-size:0.9rem;color:#d1fae5;margin-top:5px;"></p>
@@ -723,12 +698,6 @@
       <div class="online-pill">
         <span>🟢 <strong data-i18n="systemOnline">System Online</strong></span>
         <span id="telemetryTime" style="font-size:0.8rem;color:#a7f3d0;"></span>
-      </div>
-
-      <!-- Real-Time PIR Wildlife Intrusion Alert Banner -->
-      <div id="wildlifeAlertBanner" class="wildlife-banner hidden">
-        <span>🚨 WILDLIFE INTRUSION DETECTED! PIR motion sensor triggered near field perimeter.</span>
-        <span class="wildlife-badge">LIVE ALERT</span>
       </div>
 
       <div class="telemetry-strip">
@@ -864,7 +833,7 @@
     </div>
   </div>
 
-  <!-- Standalone Application Logic -->
+  <!-- External Application Logic -->
   <script src="/app.js"></script>
 </body>
 </html>
