@@ -1,436 +1,273 @@
 let currentUser = JSON.parse(localStorage.getItem('agrivoice_user') || 'null');
 let authToken = localStorage.getItem('agrivoice_token') || '';
-let currentLang = localStorage.getItem('agrivoice_lang') || 'en';
-let latestTelemetry = null;
+let cart = JSON.parse(localStorage.getItem('agrivoice_cart') || '[]');
+let productsList = [];
+let ordersList = [];
+let usersList = [];
+let latestIot = { temperature: 29.2, humidity: 64, soil_moisture: 52, ph: 6.7, pump_status: 'AUTO' };
+let activeLang = 'en';
+let pollInterval = null;
+let currentEditContext = null;
 
-const I18N = {
+// Guaranteed-load inline SVG fallback (never fails offline or due to hotlink blocking)
+const SAFE_SVG_PLACEHOLDER =
+  "data:image/svg+xml;utf8," +
+  encodeURIComponent(
+    `<svg xmlns="http://www.w3.org/2000/svg" width="600" height="400" viewBox="0 0 600 400">
+      <rect width="600" height="400" fill="#0d3323"/>
+      <circle cx="300" cy="175" r="56" fill="#10b981" fill-opacity="0.22"/>
+      <text x="300" y="192" font-size="54" text-anchor="middle" fill="#34d399" font-family="Arial">🌾</text>
+      <text x="300" y="255" font-size="22" font-weight="bold" text-anchor="middle" fill="#ecfdf5" font-family="Arial">Fresh Farm Produce</text>
+    </svg>`
+  );
+
+// Distinct, accurate crop imagery matched by crop name
+const CROP_IMAGE_LIBRARY = {
+  ragi: 'https://images.pexels.com/photos/4110256/pexels-photo-4110256.jpeg?auto=compress&cs=tinysrgb&w=600',
+  millet: 'https://images.pexels.com/photos/4110256/pexels-photo-4110256.jpeg?auto=compress&cs=tinysrgb&w=600',
+  rice: 'https://images.unsplash.com/photo-1586201375761-83865001e31c?auto=format&fit=crop&w=600&q=80',
+  tomato: 'https://images.unsplash.com/photo-1592924357228-91a4daadcfea?auto=format&fit=crop&w=600&q=80',
+  tomatoes: 'https://images.unsplash.com/photo-1592924357228-91a4daadcfea?auto=format&fit=crop&w=600&q=80',
+  onion: 'https://images.unsplash.com/photo-1618512496248-a07fe83aa8cb?auto=format&fit=crop&w=600&q=80',
+  potato: 'https://images.unsplash.com/photo-1518977676601-b53f82aba655?auto=format&fit=crop&w=600&q=80',
+  wheat: 'https://images.unsplash.com/photo-1574323347407-f5e1ad6d020b?auto=format&fit=crop&w=600&q=80'
+};
+
+function getSmartCropImage(crop) {
+  const raw = String(crop?.image_url || '').trim();
+  // Keep user-uploaded gallery base64 photos or valid custom URLs (except broken old links)
+  if (raw && !raw.includes('Finger_millet_grains.jpg')) {
+    return raw;
+  }
+  const key = String(crop?.name || '').trim().toLowerCase();
+  for (const [nameKey, url] of Object.entries(CROP_IMAGE_LIBRARY)) {
+    if (key.includes(nameKey)) return url;
+  }
+  return SAFE_SVG_PLACEHOLDER;
+}
+
+const DEFAULT_CROPS = [
+  {
+    id: 'crop-ragi',
+    name: 'ragi',
+    price: 30,
+    unit: 'kg',
+    quantity: 100,
+    farmer_name: 'Verified Farmer',
+    image_url: CROP_IMAGE_LIBRARY.ragi
+  },
+  {
+    id: 'crop-rice',
+    name: 'rice',
+    price: 50,
+    unit: 'kg',
+    quantity: 200,
+    farmer_name: 'Verified Farmer',
+    image_url: CROP_IMAGE_LIBRARY.rice
+  },
+  {
+    id: 'crop-tomatoes',
+    name: 'tomatoes',
+    price: 15,
+    unit: 'kg',
+    quantity: 80,
+    farmer_name: 'Verified Farmer',
+    image_url: CROP_IMAGE_LIBRARY.tomatoes
+  }
+];
+
+const TRANSLATIONS = {
   en: {
-    brandTitle: 'AgriVoice Connect (AgriVoice + 3D IoT)',
-    brandSub: 'Voice & ESP32 Sensor-Connected 3D Smart Farming & Direct Marketplace',
-    cartBtn: 'Cart',
-    logoutBtn: 'Logout',
-    voicePrompt: 'Press "Start Voice" to speak in Tamil, English, or Hindi (e.g., "Check farm status", "Show orders", "Logout")',
-    startVoiceBtn: '🎙️ Start Voice',
-    speakStatusBtn: '🔊 Speak Farm Status',
-    loginHeading: '🔐 Account Login',
-    selectRoleLabel: 'Select Login Role',
-    roleFarmer: 'Farmer (Farmer ID / Email)',
-    roleBuyer: 'Buyer (Email ID Mandatory)',
-    roleDelivery: 'Delivery Person (Email ID Mandatory)',
-    roleAdmin: 'Admin (Email ID / Phone)',
-    idOrPhoneLabel: 'Farmer ID or Registered Email ID',
-    passwordLabel: 'Password',
-    forgotLink: '🔑 Forgot Password? (Verify via Email OTP)',
-    loginBtn: 'Login',
-    loginNote: '📧 Buyers & Delivery Partners log in using their mandatory Email ID so 6-digit OTP password reset works instantly and for free!',
-    regHeading: '📝 New Registration (Buyers & Delivery Partners Only)',
-    regWarn: '⚠️ Farmers and Admins cannot self-register here. Admin creates the Farmer ID. Buyers & Delivery Partners must register with a valid Email ID for login and OTP recovery.',
-    regAsLabel: 'Register As',
-    fullNameLabel: 'Full Name *',
-    emailLabel: 'Email ID (Mandatory for Login & OTP) *',
-    phoneLabel: 'Phone Number (For Delivery Contact) *',
-    addressLabel: 'Delivery / Home Address *',
-    createPassLabel: 'Create Password *',
-    regBtn: 'Register Now',
-    fpTitle: '🔑 Reset Password via Email OTP',
-    sendOtpBtn: '📧 Send 6-Digit Email OTP',
-    enterOtpLabel: 'Enter 6-Digit OTP from Email',
-    newPassLabel: 'Create New Password',
-    confirmPassLabel: 'Confirm New Password',
-    verifyOtpBtn: '✅ Verify OTP & Update Password',
-    systemOnline: '🟢 System Online',
-    iotHeading: '📡 Live ESP32 Hardware & 3D Farm Link',
-    iotSub: 'Real-time telemetry from Uzhavan ESP32 sensor node: Soil, Climate, Wildlife Perimeter, Soil pH/NPK & Pest Advisory',
-    refreshSensorBtn: '🔄 Refresh Sensor',
-    simulateBtn: '⚡ Simulate ESP32 Data',
-    lblMoisture: '💧 SOIL MOISTURE',
-    lblTemp: '🌡️ TEMPERATURE',
-    lblHumidity: '☁️ AIR HUMIDITY',
-    lblPump: '🚰 WATER PUMP STATUS',
-    lblWildlife: '🐗 WILDLIFE INTRUSION',
-    lblSoilHealth: '🌱 SOIL HEALTH (pH / NPK)',
-    lblPestRisk: '🐛 PEST RISK ADVISORY',
-    addCropHeading: '🌾 List Fresh Harvest on Direct Marketplace (with Crop Photo)',
-    cropNameLbl: 'Crop Name',
-    cropCategoryLbl: 'Category',
-    cropPriceLbl: 'Price per kg (₹)',
-    cropStockLbl: 'Available Stock (kg)',
-    cropPhotoLbl: '📸 Upload Crop Photo',
-    cropEmojiLbl: 'Fallback Emoji',
-    publishCropBtn: '+ Publish Crop to Marketplace',
-    adminHeading: '🛡️ Admin Control Panel — Provision Farmers & Manage Users',
-    adminSub: 'Create Farmer IDs, Delivery Partners, or Admins and test Gmail OTP linking.',
-    createUserBtn: '+ Create User Account',
-    deliveryHeading: '🚚 Live Delivery Dispatch & Atomic Order Lock',
-    deliverySub: 'Click Claim Order to exclusively lock a delivery. Once claimed, Farmer & Buyer contact numbers unlock automatically.',
-    ordersHeading: '📦 Order Tracking & Delivery Status',
-    marketHeading: '🛒 Direct From Farm — Marketplace (Cash on Delivery)',
-    marketSub: 'Buy fresh produce directly from verified AgriVoice farmers with real-time delivery tracking.',
-    basketTitle: '🛒 Your Farm Basket',
-    placeOrderBtn: 'Place Order (COD)'
+    cart: 'Cart',
+    voiceHint: 'Press "Start Voice" to speak in Tamil, English, or Hindi (e.g., "Check farm status", "Show orders", "Logout")',
+    startVoice: 'Start Voice',
+    speakStatus: 'Speak Farm Status',
+    systemOnline: 'System Online',
+    liveDispatch: 'Live Delivery Dispatch & Atomic Order Lock',
+    orderTracking: 'Order Tracking & Delivery Status',
+    marketplaceTitle: 'Direct From Farm — Marketplace (Cash on Delivery)'
   },
   ta: {
-    brandTitle: 'அக்ரிவாய்ஸ் கனெக்ட் (AgriVoice + 3D IoT)',
-    brandSub: 'குரல் மற்றும் ESP32 சென்சார் இணைக்கப்பட்ட 3D ஸ்மார்ட் விவசாயம் & நேரடி சந்தை',
-    cartBtn: 'கூடை',
-    logoutBtn: 'வெளியேறு',
-    voicePrompt: 'தமிழ், ஆங்கிலம் அல்லது இந்தியில் பேச "குரல் தொடங்கு" அழுத்தவும் (உம்: "நிலை", "ஆர்டர்", "வெளியேறு")',
-    startVoiceBtn: '🎙️ குரல் தொடங்கு',
-    speakStatusBtn: '🔊 பண்ணை நிலை கேள்',
-    loginHeading: '🔐 கணக்கு உள்நுழைவு (Login)',
-    selectRoleLabel: 'பங்கு தேர்வு செய்க (Select Role)',
-    roleFarmer: 'விவசாயி (Farmer ID / Email)',
-    roleBuyer: 'வாங்குபவர் (Email ID கட்டாயம்)',
-    roleDelivery: 'விநியோகஸ்தர் (Email ID கட்டாயம்)',
-    roleAdmin: 'அட்மின் (Email ID / Phone)',
-    idOrPhoneLabel: 'விவசாயி ஐடி அல்லது பதிவு செய்த Email ID',
-    passwordLabel: 'கடவுச்சொல் (Password)',
-    forgotLink: '🔑 கடவுச்சொல் மறந்துவிட்டதா? (Email OTP மூலம் மாற்றவும்)',
-    loginBtn: 'உள்நுழைக (Login)',
-    loginNote: '📧 வாங்குபவர் மற்றும் விநியோகஸ்தர் தங்கள் Email ID மூலம் உள்நுழைய வேண்டும்; இதனால் இலவச Email OTP மூலம் கடவுச்சொல்லை எளிதாக மாற்றலாம்.',
-    regHeading: '📝 புதிய பதிவு (வாங்குபவர்கள் & விநியோகஸ்தர்கள் மட்டும்)',
-    regWarn: '⚠️ விவசாயிகள் மற்றும் அட்மின் இங்கே பதிவு செய்ய முடியாது. வாங்குபவர் & விநியோகஸ்தர் பதிவு செய்ய Email ID கட்டாயம்.',
-    regAsLabel: 'பதிவு வகை',
-    fullNameLabel: 'முழுப் பெயர் *',
-    emailLabel: 'மின்னஞ்சல் (Email ID கட்டாயம்) *',
-    phoneLabel: 'மொபைல் எண் (டெலிவரி தொடர்புக்கு) *',
-    addressLabel: 'முகவரி (Address) *',
-    createPassLabel: 'புதிய கடவுச்சொல் *',
-    regBtn: 'இப்போது பதிவு செய்க',
-    fpTitle: '🔑 Email OTP மூலம் கடவுச்சொல் மாற்றுதல்',
-    sendOtpBtn: '📧 6-இலக்க Email OTP அனுப்பு',
-    enterOtpLabel: 'மின்னஞ்சலில் வந்த 6-இலக்க OTP உள்ளிடவும்',
-    newPassLabel: 'புதிய கடவுச்சொல்',
-    confirmPassLabel: 'கடவுச்சொல்லை உறுதி செய்க',
-    verifyOtpBtn: '✅ OTP சரிபார்த்து கடவுச்சொல் மாற்று',
-    systemOnline: '🟢 சென்சார் இணைப்பில் உள்ளது',
-    iotHeading: '📡 நேரடி ESP32 சென்சார் & 3D பண்ணை கண்காணிப்பு',
-    iotSub: 'மண் ஈரப்பதம், வெப்பநிலை, காட்டு விலங்கு எச்சரிக்கை, மண் வளம் (pH/NPK) மற்றும் பூச்சி தாக்குதல் தகவல்',
-    refreshSensorBtn: '🔄 புதுப்பி',
-    simulateBtn: '⚡ ESP32 சோதனை தரவு',
-    lblMoisture: '💧 மண் ஈரப்பதம்',
-    lblTemp: '🌡️ வெப்பநிலை',
-    lblHumidity: '☁️ காற்றின் ஈரப்பதம்',
-    lblPump: '🚰 தண்ணீர் பம்ப் நிலை',
-    lblWildlife: '🐗 விலங்குகள் ஊடுருவல் எச்சரிக்கை',
-    lblSoilHealth: '🌱 மண் வளம் (pH / NPK)',
-    lblPestRisk: '🐛 பூச்சி தாக்குதல் அபாயம்',
-    addCropHeading: '🌾 நேரடி சந்தையில் விளைபொருளை பதிவேற்றுக (புகைப்படத்துடன்)',
-    cropNameLbl: 'பயிர் பெயர்',
-    cropCategoryLbl: 'வகை',
-    cropPriceLbl: 'கிலோ விலை (₹)',
-    cropStockLbl: 'கையிருப்பு (கிலோ)',
-    cropPhotoLbl: '📸 பயிர் புகைப்படம் பதிவேற்றுக',
-    cropEmojiLbl: 'சின்னம் (Emoji)',
-    publishCropBtn: '+ சந்தையில் பதிவிடுக',
-    adminHeading: '🛡️ அட்மின் கட்டுப்பாட்டு அறை — விவசாயிகள் & பயனர் மேலாண்மை',
-    adminSub: 'புதிய விவசாயி ஐடி, விநியோகஸ்தர் கணக்குகளை உருவாக்கவும் மற்றும் Gmail OTP இணைப்பைச் சோதிக்கவும்.',
-    createUserBtn: '+ புதிய கணக்கு உருவாக்கு',
-    deliveryHeading: '🚚 நேரடி டெலிவரி & ஆர்டர் லாக் (Atomic Lock)',
-    deliverySub: 'ஆர்டரை ஏற்க "Claim Order" அழுத்தவும். ஏற்றவுடன் விவசாயி மற்றும் வாங்குபவர் எண்கள் தெரியும்.',
-    ordersHeading: '📦 ஆர்டர் நிலை & டெலிவரி விவரம்',
-    marketHeading: '🛒 விவசாயிகளிடமிருந்து நேரடி விற்பனை சந்தை (COD)',
-    marketSub: 'விவசாயிகளிடமிருந்து நேரடியாக புதிய காய்கறிகள் மற்றும் தானியங்களை வாங்குங்கள்.',
-    basketTitle: '🛒 உங்கள் கூடை',
-    placeOrderBtn: 'ஆர்டர் செய்க (COD)'
+    cart: 'கூடை',
+    voiceHint: 'தமிழ், ஆங்கிலம் அல்லது இந்தியில் பேச "குரல் தொடங்கு" அழுத்தவும்',
+    startVoice: 'குரல் தொடங்கு',
+    speakStatus: 'பண்ணை நிலை கேள்',
+    systemOnline: 'சென்சார் இணைப்பில் உள்ளது',
+    liveDispatch: 'நேரடி டெலிவரி & ஆர்டர் லாக் (Atomic Lock)',
+    orderTracking: 'ஆர்டர் நிலை & டெலிவரி விவரம்',
+    marketplaceTitle: 'விவசாயிகளிடமிருந்து நேரடி விற்பனை சந்தை (COD)'
   },
   hi: {
-    brandTitle: 'एग्रीवॉयस कनेक्ट (AgriVoice + 3D IoT)',
-    brandSub: 'वॉयस और ESP32 सेंसर-आधारित 3D स्मार्ट खेती और सीधा बाज़ार',
-    cartBtn: 'कार्ट',
-    logoutBtn: 'लॉगआउट',
-    voicePrompt: 'तमिल, अंग्रेज़ी या हिंदी में बोलने के लिए "Start Voice" दबाएँ',
-    startVoiceBtn: '🎙️ वॉयस शुरू करें',
-    speakStatusBtn: '🔊 खेत की स्थिति सुनें',
-    loginHeading: '🔐 अकाउंट लॉगिन',
-    selectRoleLabel: 'भूमिका चुनें (Role)',
-    roleFarmer: 'किसान (Farmer ID / Email)',
-    roleBuyer: 'खरीदार (Email ID अनिवार्य)',
-    roleDelivery: 'डिलीवरी पार्टनर (Email ID अनिवार्य)',
-    roleAdmin: 'एडमिन (Email ID / Phone)',
-    idOrPhoneLabel: 'किसान आईडी या पंजीकृत Email ID',
-    passwordLabel: 'पासवर्ड',
-    forgotLink: '🔑 पासवर्ड भूल गए? (Email OTP से रीसेट करें)',
-    loginBtn: 'लॉगिन करें',
-    loginNote: '📧 खरीदार और डिलीवरी पार्टनर अपने अनिवार्य Email ID से लॉगिन करें ताकि निःशुल्क Email OTP तुरंत काम करे।',
-    regHeading: '📝 नया पंजीकरण (केवल खरीदार और डिलीवरी पार्टनर)',
-    regWarn: '⚠️ किसान और एडमिन यहाँ पंजीकरण नहीं कर सकते। खरीदार और डिलीवरी के लिए Email ID अनिवार्य है।',
-    regAsLabel: 'पंजीकरण प्रकार',
-    fullNameLabel: 'पूरा नाम *',
-    emailLabel: 'ईमेल आईडी (लॉगिन और OTP के लिए अनिवार्य) *',
-    phoneLabel: 'मोबाइल नंबर *',
-    addressLabel: 'पूरा पता *',
-    createPassLabel: 'पासवर्ड बनाएँ *',
-    regBtn: 'अभी पंजीकरण करें',
-    fpTitle: '🔑 Email OTP द्वारा पासवर्ड रीसेट',
-    sendOtpBtn: '📧 6-अंकीय Email OTP भेजें',
-    enterOtpLabel: 'ईमेल में आया 6-अंकीय OTP दर्ज करें',
-    newPassLabel: 'नया पासवर्ड',
-    confirmPassLabel: 'नए पासवर्ड की पुष्टि करें',
-    verifyOtpBtn: '✅ OTP सत्यापित करें और पासवर्ड बदलें',
-    systemOnline: '🟢 सिस्टम ऑनलाइन',
-    iotHeading: '📡 लाइव ESP32 हार्डवेयर और 3D फ़ार्म लिंक',
-    iotSub: 'मिट्टी की नमी, तापमान, जंगली जानवर अलर्ट, मिट्टी स्वास्थ्य (pH/NPK) और कीट सलाह',
-    refreshSensorBtn: '🔄 रिफ्रेश सेंसर',
-    simulateBtn: '⚡ ESP32 डेटा सिमुलेट करें',
-    lblMoisture: '💧 मिट्टी की नमी',
-    lblTemp: '🌡️ तापमान',
-    lblHumidity: '☁️ हवा की नमी',
-    lblPump: '🚰 पानी पंप स्थिति',
-    lblWildlife: '🐗 जंगली जानवर अलर्ट',
-    lblSoilHealth: '🌱 मिट्टी स्वास्थ्य (pH / NPK)',
-    lblPestRisk: '🐛 कीट जोखिम सलाह',
-    addCropHeading: '🌾 सीधे बाज़ार में फसल जोड़ें (फोटो सहित)',
-    cropNameLbl: 'फसल का नाम',
-    cropCategoryLbl: 'श्रेणी',
-    cropPriceLbl: 'कीमत प्रति किलो (₹)',
-    cropStockLbl: 'उपलब्ध स्टॉक (किलो)',
-    cropPhotoLbl: '📸 फसल की फोटो अपलोड करें',
-    cropEmojiLbl: 'इमोजी',
-    publishCropBtn: '+ बाज़ार में प्रकाशित करें',
-    adminHeading: '🛡️ एडमिन कंट्रोल पैनल — किसान और उपयोगकर्ता प्रबंधन',
-    adminSub: 'नए किसान आईडी और उपयोगकर्ता बनाएँ।',
-    createUserBtn: '+ नया अकाउंट बनाएँ',
-    deliveryHeading: '🚚 लाइव डिलीवरी डिस्पैच और ऑर्डर लॉक',
-    deliverySub: 'ऑर्डर लॉक करने के लिए Claim Order दबाएँ।',
-    ordersHeading: '📦 ऑर्डर ट्रैकिंग और डिलीवरी स्थिति',
-    marketHeading: '🛒 सीधे खेत से — बाज़ार (Cash on Delivery)',
-    marketSub: 'सत्यापित किसानों से सीधे ताज़ी उपज खरीदें।',
-    basketTitle: '🛒 आपकी टोकरी',
-    placeOrderBtn: 'ऑर्डर करें (COD)'
+    cart: 'टोकरी',
+    voiceHint: 'तमिल, अंग्रेजी या हिंदी में बोलने के लिए "वॉइस शुरू करें" दबाएं',
+    startVoice: 'वॉइस शुरू करें',
+    speakStatus: 'खेत की स्थिति सुनें',
+    systemOnline: 'सिस्टम ऑनलाइन है',
+    liveDispatch: 'लाइव डिलीवरी डिस्पैच और ऑर्डर लॉक',
+    orderTracking: 'ऑर्डर ट्रैकिंग और डिलीवरी स्थिति',
+    marketplaceTitle: 'सीधे किसान से बाज़ार (कैश ऑन डिलीवरी)'
   }
 };
 
-function updateLoginRoleUI() {
-  const role = document.getElementById('loginRole').value;
-  const label = document.getElementById('loginIdLabel');
-  const input = document.getElementById('loginIdentifier');
-
-  if (role === 'buyer' || role === 'delivery') {
-    label.textContent = currentLang === 'ta'
-      ? 'பதிவு செய்த Email ID (கட்டாயம்)'
-      : currentLang === 'hi'
-      ? 'पंजीकृत Email ID (अनिवार्य)'
-      : 'Registered Email ID (Mandatory)';
-    input.type = 'email';
-    input.placeholder = 'yourname@gmail.com';
-  } else if (role === 'farmer') {
-    label.textContent = currentLang === 'ta'
-      ? 'விவசாயி ஐடி (Farmer ID) அல்லது Email ID'
-      : 'Farmer ID or Registered Email ID';
-    input.type = 'text';
-    input.placeholder = 'e.g., SEC25SC059 or farmer@gmail.com';
-  } else {
-    label.textContent = 'Admin Email ID or Phone Number';
-    input.type = 'text';
-    input.placeholder = 'admin@gmail.com or 8072872240';
-  }
-}
-
-function updateFpRoleUI() {
-  const role = document.getElementById('fpRole').value;
-  const label = document.getElementById('fpIdLabel');
-  const input = document.getElementById('fpIdentifier');
-
-  if (role === 'buyer' || role === 'delivery') {
-    label.textContent = 'Registered Email ID (Mandatory)';
-    input.type = 'email';
-    input.placeholder = 'yourname@gmail.com';
-  } else {
-    label.textContent = 'Registered Email ID or Farmer ID';
-    input.type = 'text';
-    input.placeholder = 'yourname@gmail.com or SEC25SC059';
-  }
-}
-
-function setLanguage(lang) {
-  currentLang = lang;
-  localStorage.setItem('agrivoice_lang', lang);
-
-  document.querySelectorAll('.lang-switch button').forEach(b => b.classList.remove('active'));
-  const btn = document.getElementById(`lang-${lang}`);
+function setLanguage(lang, btn) {
+  activeLang = lang;
+  document.querySelectorAll('.btn-lang').forEach((b) => b.classList.remove('active'));
   if (btn) btn.classList.add('active');
-
-  const dict = I18N[lang] || I18N.en;
-  document.querySelectorAll('[data-i18n]').forEach(el => {
+  const dict = TRANSLATIONS[lang] || TRANSLATIONS.en;
+  document.querySelectorAll('[data-i18n]').forEach((el) => {
     const key = el.getAttribute('data-i18n');
-    if (dict[key]) {
-      el.textContent = dict[key];
-    }
+    if (dict[key]) el.textContent = dict[key];
   });
-  updateLoginRoleUI();
 }
 
-function authHeaders() {
-  return {
+async function apiRequest(url, options = {}) {
+  const headers = {
     'Content-Type': 'application/json',
-    Authorization: `Bearer ${authToken}`
+    ...(authToken ? { Authorization: `Bearer ${authToken}` } : {}),
+    ...(options.headers || {})
   };
+  const res = await fetch(url, { ...options, headers });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.error || `Request failed (${res.status})`);
+  return data;
 }
 
-async function handleLogin() {
-  const role = document.getElementById('loginRole').value;
-  const identifier = document.getElementById('loginIdentifier').value.trim();
-  const password = document.getElementById('loginPassword').value;
+// ============================================================
+// GALLERY IMAGE COMPRESSION & PREVIEW HELPERS
+// ============================================================
+function compressImageFile(file, maxWidth = 800, quality = 0.78) {
+  return new Promise((resolve, reject) => {
+    if (!file) return resolve('');
+    const reader = new FileReader();
+    reader.onerror = () => reject(new Error('Failed to read selected image.'));
+    reader.onload = (ev) => {
+      const img = new Image();
+      img.onerror = () => reject(new Error('Invalid image file.'));
+      img.onload = () => {
+        const scale = Math.min(1, maxWidth / img.width);
+        const canvas = document.createElement('canvas');
+        canvas.width = Math.round(img.width * scale);
+        canvas.height = Math.round(img.height * scale);
+        const ctx = canvas.getContext('2d');
+        ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+        resolve(canvas.toDataURL('image/jpeg', quality));
+      };
+      img.src = ev.target.result;
+    };
+    reader.readAsDataURL(file);
+  });
+}
 
-  if (!identifier || !password) {
-    alert('Please enter your Email ID / Farmer ID and Password');
+async function previewGalleryFile(inputEl, previewImgId, labelId) {
+  const file = inputEl.files && inputEl.files[0];
+  const labelEl = document.getElementById(labelId);
+  const imgEl = document.getElementById(previewImgId);
+  const wrapEl = document.getElementById('cropPreviewWrap');
+
+  if (!file) {
+    if (labelEl) labelEl.textContent = 'Photo from Gallery';
+    if (wrapEl) wrapEl.classList.add('hidden');
     return;
   }
 
-  if ((role === 'buyer' || role === 'delivery') && !identifier.includes('@')) {
-    alert('Please enter your registered Email ID (e.g., name@gmail.com) to log in.');
-    return;
-  }
-
+  if (labelEl) labelEl.textContent = file.name;
   try {
-    const res = await fetch('/api/login', {
+    const dataUrl = await compressImageFile(file);
+    if (imgEl) imgEl.src = dataUrl;
+    if (wrapEl && previewImgId === 'cropPreviewImg') wrapEl.classList.remove('hidden');
+  } catch (err) {
+    alert(err.message);
+  }
+}
+
+// ============================================================
+// AUTH HANDLERS
+// ============================================================
+function switchAuthTab(tab) {
+  document.getElementById('loginForm').classList.toggle('hidden', tab !== 'login');
+  document.getElementById('registerForm').classList.toggle('hidden', tab !== 'register');
+  document.getElementById('forgotForm').classList.toggle('hidden', tab !== 'forgot');
+  document.getElementById('tabLogin').classList.toggle('active', tab === 'login');
+  document.getElementById('tabRegister').classList.toggle('active', tab === 'register');
+}
+
+async function handleLogin(e) {
+  e.preventDefault();
+  try {
+    const email = document.getElementById('loginEmail').value.trim();
+    const password = document.getElementById('loginPassword').value;
+    const data = await apiRequest('/api/login', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ role, identifier, password })
+      body: JSON.stringify({ email, password })
     });
-    const data = await res.json();
-    if (!res.ok) {
-      alert(data.error || 'Login failed');
-      return;
+    saveSession(data.user, data.token);
+  } catch (err) {
+    alert(err.message);
+  }
+}
+
+async function handleRegister(e) {
+  e.preventDefault();
+  try {
+    const role = document.getElementById('regRole').value;
+    if (role !== 'BUYER' && role !== 'DELIVERY') {
+      return alert('Only Buyer and Delivery Person accounts can be registered.');
     }
-
-    currentUser = data.user;
-    authToken = data.token;
-    localStorage.setItem('agrivoice_user', JSON.stringify(currentUser));
-    localStorage.setItem('agrivoice_token', authToken);
-    renderDashboard();
-  } catch (err) {
-    alert(err.message || 'Network error');
-  }
-}
-
-async function handleRegister() {
-  const role = document.getElementById('regRole').value;
-  const name = document.getElementById('regName').value.trim();
-  const email = document.getElementById('regEmail').value.trim();
-  const phone = document.getElementById('regPhone').value.trim();
-  const address = document.getElementById('regAddress').value.trim();
-  const password = document.getElementById('regPassword').value;
-
-  if (!name || !email || !phone || !address || !password) {
-    alert('All fields including Email ID are mandatory!');
-    return;
-  }
-  if (!email.includes('@')) {
-    alert('Please enter a valid Email ID (e.g., yourname@gmail.com)');
-    return;
-  }
-
-  try {
-    const res = await fetch('/api/register', {
+    const payload = {
+      name: document.getElementById('regName').value.trim(),
+      email: document.getElementById('regEmail').value.trim(),
+      phone: document.getElementById('regPhone').value.trim(),
+      role,
+      address: document.getElementById('regAddress').value.trim(),
+      password: document.getElementById('regPassword').value
+    };
+    const data = await apiRequest('/api/register', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ role, name, email, phone, address, password })
+      body: JSON.stringify(payload)
     });
-    const data = await res.json();
-    if (!res.ok) {
-      alert(data.error || 'Registration failed');
-      return;
-    }
-
-    currentUser = data.user;
-    authToken = data.token;
-    localStorage.setItem('agrivoice_user', JSON.stringify(currentUser));
-    localStorage.setItem('agrivoice_token', authToken);
-    renderDashboard();
+    saveSession(data.user, data.token);
   } catch (err) {
-    alert(err.message || 'Registration error');
+    alert(err.message);
   }
 }
 
-// Forgot Password Email OTP Modal Flow
-function openForgotPasswordModal() {
-  const selectedLoginRole = document.getElementById('loginRole').value;
-  const typedLoginId = document.getElementById('loginIdentifier').value.trim();
-
-  document.getElementById('fpRole').value = selectedLoginRole;
-  updateFpRoleUI();
-  document.getElementById('fpIdentifier').value = typedLoginId;
-  document.getElementById('fpOtpInput').value = '';
-  document.getElementById('fpNewPassword').value = '';
-  document.getElementById('fpConfirmPassword').value = '';
-  document.getElementById('fpOtpMessage').classList.add('hidden');
-  document.getElementById('fpStep2').classList.add('hidden');
-  document.getElementById('forgotModal').classList.remove('hidden');
-}
-
-function closeForgotPasswordModal() {
-  document.getElementById('forgotModal').classList.add('hidden');
-}
-
-async function sendForgotOtp() {
-  const role = document.getElementById('fpRole').value;
-  const identifier = document.getElementById('fpIdentifier').value.trim();
-
-  if (!identifier) {
-    alert('Please enter your registered Email ID');
-    return;
-  }
-
-  const btn = document.getElementById('sendOtpBtn');
-  btn.disabled = true;
-  btn.textContent = 'Sending Email OTP...';
-
+async function sendResetOtp() {
   try {
-    const res = await fetch('/api/forgot-password/send-otp', {
+    const email = document.getElementById('forgotEmail').value.trim();
+    if (!email) return alert('Please enter your registered email address.');
+    const data = await apiRequest('/api/forgot-password', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ role, identifier })
+      body: JSON.stringify({ email })
     });
-    const data = await res.json();
-
-    if (!res.ok) {
-      alert(data.error || 'Could not send Email OTP');
-      return;
-    }
-
-    const msgBox = document.getElementById('fpOtpMessage');
-    msgBox.classList.remove('hidden');
-    msgBox.textContent = `✅ ${data.message}. Check your Gmail inbox or Spam folder (valid for 10 minutes).`;
-
-    document.getElementById('fpStep2').classList.remove('hidden');
+    alert(data.message || 'OTP sent to your email!');
+    document.getElementById('otpSection').classList.remove('hidden');
   } catch (err) {
-    alert(err.message || 'Failed to send Email OTP');
-  } finally {
-    btn.disabled = false;
-    btn.textContent = '📧 Resend Email OTP';
+    alert(err.message);
   }
 }
 
-async function submitPasswordReset() {
-  const role = document.getElementById('fpRole').value;
-  const identifier = document.getElementById('fpIdentifier').value.trim();
-  const otp = document.getElementById('fpOtpInput').value.trim();
-  const newPassword = document.getElementById('fpNewPassword').value;
-  const confirmPassword = document.getElementById('fpConfirmPassword').value;
-
-  if (!otp || !newPassword) return alert('Enter the 6-digit OTP and new password');
-  if (newPassword !== confirmPassword) return alert('Passwords do not match!');
-
+async function verifyResetOtp() {
   try {
-    const res = await fetch('/api/forgot-password/reset', {
+    const email = document.getElementById('forgotEmail').value.trim();
+    const otp = document.getElementById('otpCodeInput').value.trim();
+    const newPassword = document.getElementById('newPasswordInput').value;
+    const data = await apiRequest('/api/reset-password', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ role, identifier, otp, newPassword })
+      body: JSON.stringify({ email, otp, newPassword })
     });
-    const data = await res.json();
-    if (!res.ok) return alert(data.error || 'Password reset failed');
-
-    alert('✅ Password updated! Please log in with your new password.');
-    document.getElementById('loginRole').value = role;
-    updateLoginRoleUI();
-    document.getElementById('loginIdentifier').value = identifier;
-    document.getElementById('loginPassword').value = '';
-    closeForgotPasswordModal();
+    alert(data.message || 'Password updated! Please log in.');
+    switchAuthTab('login');
   } catch (err) {
-    alert(err.message || 'Reset error');
+    alert(err.message);
   }
+}
+
+function saveSession(user, token) {
+  currentUser = user;
+  authToken = token || '';
+  localStorage.setItem('agrivoice_user', JSON.stringify(user));
+  localStorage.setItem('agrivoice_token', authToken);
+  renderApp();
 }
 
 function logout() {
@@ -438,247 +275,671 @@ function logout() {
   authToken = '';
   localStorage.removeItem('agrivoice_user');
   localStorage.removeItem('agrivoice_token');
-  document.getElementById('authSection').classList.remove('hidden');
-  document.getElementById('dashboardSection').classList.add('hidden');
-  document.getElementById('logoutBtn').classList.add('hidden');
+  if (pollInterval) clearInterval(pollInterval);
+  renderApp();
 }
 
-function renderDashboard() {
+// ============================================================
+// INITIALIZE ROLE VIEW
+// ============================================================
+function renderApp() {
+  const loggedIn = Boolean(currentUser && currentUser.email);
+  document.getElementById('authSection').classList.toggle('hidden', loggedIn);
+  document.getElementById('dashboardSection').classList.toggle('hidden', !loggedIn);
+  document.getElementById('logoutBtn').classList.toggle('hidden', !loggedIn);
+  document.getElementById('cartOpenBtn').classList.toggle('hidden', !loggedIn);
+
+  if (!loggedIn) return;
+
+  const role = String(currentUser.role || 'BUYER').toUpperCase();
+  document.getElementById('welcomeHeading').textContent = `Welcome, ${currentUser.name || 'User'}`;
+  document.getElementById('userDetailsLine').textContent =
+    `Role: ${role} | Email: ${currentUser.email} | Phone: ${currentUser.phone || 'N/A'}`;
+
+  if (currentUser.address && !document.getElementById('deliveryAddressInput').value) {
+    document.getElementById('deliveryAddressInput').value = currentUser.address;
+  }
+
+  document.getElementById('deliveryPanel').classList.toggle(
+    'hidden',
+    role !== 'DELIVERY' && role !== 'ADMIN'
+  );
+  document.getElementById('farmerAddCropPanel').classList.toggle(
+    'hidden',
+    role !== 'FARMER' && role !== 'ADMIN'
+  );
+  document.getElementById('adminUsersPanel').classList.toggle('hidden', role !== 'ADMIN');
+
+  updateBasketUI();
+  loadTelemetry();
+  loadProducts();
+  loadOrders();
+  if (role === 'ADMIN') loadUsers();
+
+  if (pollInterval) clearInterval(pollInterval);
+  pollInterval = setInterval(() => {
+    loadOrders();
+    loadTelemetry();
+  }, 15000);
+}
+
+// ============================================================
+// CROSS-ROLE ORDERS LOADER
+// ============================================================
+async function loadOrders() {
   if (!currentUser) return;
+  const role = String(currentUser.role || 'BUYER').toUpperCase();
+  const userId = encodeURIComponent(currentUser.id || '');
+  const email = encodeURIComponent(currentUser.email || '');
 
-  document.getElementById('authSection').classList.add('hidden');
-  document.getElementById('dashboardSection').classList.remove('hidden');
-  document.getElementById('logoutBtn').classList.remove('hidden');
-
-  document.getElementById('welcomeUser').textContent = `Welcome, ${currentUser.name}`;
-  document.getElementById('userMeta').textContent =
-    `Role: ${currentUser.role.toUpperCase()}` +
-    (currentUser.email ? ` | Email: ${currentUser.email}` : '') +
-    ` | Phone: ${currentUser.phone}` +
-    (currentUser.farmer_id ? ` | Farmer ID: ${currentUser.farmer_id}` : '');
-
-  document.getElementById('farmerPanel').classList.add('hidden');
-  document.getElementById('adminPanel').classList.add('hidden');
-  document.getElementById('deliveryPanel').classList.add('hidden');
-
-  if (currentUser.role === 'farmer') {
-    document.getElementById('farmerPanel').classList.remove('hidden');
-    document.getElementById('linkedFarmerSub').textContent = `Linked Farmer: ${currentUser.farmer_id}`;
-    fetchIoTData();
-  } else if (currentUser.role === 'admin') {
-    document.getElementById('adminPanel').classList.remove('hidden');
-    document.getElementById('farmerPanel').classList.remove('hidden');
-    fetchIoTData();
-    loadAdminUsers();
-  } else if (currentUser.role === 'delivery') {
-    document.getElementById('deliveryPanel').classList.remove('hidden');
-  }
-
-  if (typeof loadOrders === 'function') loadOrders();
-  if (typeof loadProducts === 'function') loadProducts();
-}
-
-function updateIoTUI(data) {
-  latestTelemetry = data;
-  document.getElementById('soilMoistureVal').textContent = `${data.soil_moisture} %`;
-  document.getElementById('tempVal').textContent = `${data.temperature} °C`;
-  document.getElementById('humidityVal').textContent = `${data.humidity} %`;
-  document.getElementById('pumpVal').textContent = data.pump_status;
-  document.getElementById('pumpSub').textContent =
-    data.pump_status === 'ON' ? 'Low moisture — Irrigation active.' : 'Soil moisture is healthy.';
-
-  const wildlifeVal = document.getElementById('wildlifeVal');
-  const wildlifeSub = document.getElementById('wildlifeSub');
-  const wildlifeCard = document.getElementById('wildlifeCard');
-  const badge = document.getElementById('liveAlertBadge');
-
-  if (data.wildlife_detected) {
-    wildlifeVal.textContent = 'ALERT!';
-    wildlifeVal.style.color = '#f87171';
-    wildlifeSub.textContent = `${data.wildlife_type} Detected! Buzzer ON`;
-    wildlifeCard.style.borderColor = '#ef4444';
-    badge.className = 'badge-alert';
-    badge.textContent = `🚨 WILDLIFE ALERT: ${data.wildlife_type}`;
-    speakText(`Warning! ${data.wildlife_type} detected near your farm perimeter. Ultrasonic repeller activated.`);
-  } else {
-    wildlifeVal.textContent = 'CLEAR';
-    wildlifeVal.style.color = '#34d399';
-    wildlifeSub.textContent = 'PIR Perimeter Safe';
-    wildlifeCard.style.borderColor = '#1b5446';
-    badge.className = 'badge-safe';
-    badge.textContent = '🟢 Farm Perimeter Clear';
-  }
-
-  document.getElementById('soilPhVal').textContent = `${data.soil_ph ?? 6.5} pH`;
-  document.getElementById('soilNpkSub').textContent = data.soil_npk || 'Optimal (N:P:K Balanced)';
-
-  const pestVal = document.getElementById('pestVal');
-  const pestSub = document.getElementById('pestSub');
-  const pestCard = document.getElementById('pestCard');
-  const riskLabel = (data.pest_risk || 'Low').split(' ')[0].toUpperCase();
-  pestVal.textContent = riskLabel;
-  pestSub.textContent = data.pest_risk || 'Microclimate Normal';
-
-  if (riskLabel === 'HIGH') {
-    pestVal.style.color = '#fbbf24';
-    pestCard.style.borderColor = '#f59e0b';
-  } else {
-    pestVal.style.color = '#ffffff';
-    pestCard.style.borderColor = '#1b5446';
-  }
-}
-
-async function fetchIoTData() {
-  const fId = currentUser?.farmer_id || 'SEC25SC059';
   try {
-    const res = await fetch(`/api/iot-data/${fId}`);
-    const data = await res.json();
-    updateIoTUI(data);
+    const data = await apiRequest(`/api/orders?role=${role}&userId=${userId}&email=${email}`);
+    ordersList = Array.isArray(data) ? data : Array.isArray(data.orders) ? data.orders : [];
+    renderOrdersUI(ordersList, role);
   } catch (err) {
-    console.error('IoT fetch error:', err);
+    document.getElementById('ordersGrid').innerHTML =
+      `<p style="color:#fca5a5;">Unable to load orders: ${err.message}</p>`;
   }
 }
 
-async function simulateIoTData() {
-  const fId = currentUser?.farmer_id || 'SEC25SC059';
-  try {
-    const res = await fetch('/api/iot-simulate', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ farmer_id: fId })
-    });
-    const data = await res.json();
-    updateIoTUI(data);
-  } catch (err) {
-    alert('Simulation failed: ' + err.message);
-  }
+function summarizeItems(order) {
+  const list =
+    Array.isArray(order.order_items) && order.order_items.length > 0
+      ? order.order_items
+      : Array.isArray(order.items)
+      ? order.items
+      : [];
+  if (list.length === 0) return 'Fresh Farm Produce';
+  return list
+    .map((it) => `${it.product_name || it.name || 'Produce'} × ${it.quantity || 1} kg (₹${it.price || 0})`)
+    .join(', ');
 }
 
-async function testEmailSetup() {
-  const toEmail = prompt('Enter an email address to send a test OTP connection email:', currentUser?.email || '');
-  if (!toEmail) return;
+function statusClass(status) {
+  const s = String(status || '').toLowerCase();
+  if (s.includes('deliver') && !s.includes('out')) return 'tag-delivered';
+  if (s.includes('claim') || s.includes('out')) return 'tag-claimed';
+  return 'tag-pending';
+}
+
+function renderOrdersUI(orders, role) {
+  const ordersGrid = document.getElementById('ordersGrid');
+  const deliveryGrid = document.getElementById('deliveryOrdersGrid');
+
+  if (!orders || orders.length === 0) {
+    ordersGrid.innerHTML =
+      `<p style="color:var(--text-muted);font-size:0.9rem;">No orders found for your account yet.</p>`;
+    if (deliveryGrid) {
+      deliveryGrid.innerHTML =
+        `<p style="color:var(--text-muted);font-size:0.9rem;">No open delivery orders right now.</p>`;
+    }
+    return;
+  }
+
+  if (role === 'DELIVERY' || role === 'ADMIN') {
+    deliveryGrid.innerHTML = orders
+      .map((o) => {
+        const claimed = Boolean(o.delivery_person_id || o.claimed_by);
+        const st = o.status || o.delivery_status || 'Pending';
+        return `
+          <div class="order-box">
+            <div class="order-head">
+              <strong>#${o.order_code || String(o.id).slice(0, 8)}</strong>
+              <span class="status-tag ${statusClass(st)}">${st}</span>
+            </div>
+            <div class="items-pill">📦 ${summarizeItems(o)}</div>
+            <div class="order-details">
+              <div><strong>COD Amount:</strong> ₹${Number(o.total_amount || 0).toFixed(2)}</div>
+              <div><strong>Delivery Address:</strong> ${o.address || o.delivery_address || 'N/A'}</div>
+              <div><strong>Buyer:</strong> ${o.buyer_name || 'Buyer'} — 📞 ${
+                claimed || role === 'ADMIN' ? o.buyer_phone || o.buyer_email || 'N/A' : 'Claim order to unlock'
+              }</div>
+              <div><strong>Farmer:</strong> ${o.farmer_name || 'Farmer'} — 📞 ${
+                claimed || role === 'ADMIN' ? o.farmer_phone || 'N/A' : 'Claim order to unlock'
+              }</div>
+            </div>
+            <div class="order-btns">
+              ${
+                !claimed
+                  ? `<button class="btn-claim" onclick="claimOrder('${o.id}')">🔒 Claim Order</button>`
+                  : `<span style="font-size:0.8rem;color:#6ee7b7;">✅ Claimed by ${o.delivery_person_name || 'Partner'}</span>`
+              }
+              ${
+                st !== 'Delivered'
+                  ? `<button class="btn-done" onclick="updateOrderStatus('${o.id}', 'Delivered')">✅ Mark Delivered</button>`
+                  : ''
+              }
+              ${
+                role === 'ADMIN'
+                  ? `<button class="btn-edit" onclick="openEditOrderModal('${o.id}')">✏️ Edit</button>
+                     <button class="btn-del" onclick="deleteOrder('${o.id}')">🗑️ Delete</button>`
+                  : ''
+              }
+            </div>
+          </div>
+        `;
+      })
+      .join('');
+  }
+
+  ordersGrid.innerHTML = orders
+    .map((o) => {
+      const st = o.status || o.delivery_status || 'Pending';
+      const partnerText = o.delivery_person_name
+        ? `${o.delivery_person_name} (${o.delivery_person_phone || 'Assigned'})`
+        : 'Awaiting Delivery Partner';
+
+      return `
+        <div class="order-box">
+          <div class="order-head">
+            <strong>Order #${o.order_code || String(o.id).slice(0, 8)}</strong>
+            <span class="status-tag ${statusClass(st)}">${st}</span>
+          </div>
+          <div class="items-pill">🌾 ${summarizeItems(o)}</div>
+          <div class="order-details">
+            <div><strong>Total:</strong> ₹${Number(o.total_amount || 0).toFixed(2)} (${o.payment_method || 'COD'})</div>
+            <div><strong>Buyer:</strong> ${o.buyer_name || 'Buyer'} (${o.buyer_phone || o.buyer_email || 'N/A'})</div>
+            <div><strong>Farmer:</strong> ${o.farmer_name || 'Verified Farmer'} (${o.farmer_phone || 'N/A'})</div>
+            <div><strong>Delivery Person:</strong> ${partnerText}</div>
+            <div><strong>Address:</strong> ${o.address || o.delivery_address || 'N/A'}</div>
+          </div>
+          <div class="order-btns">
+            ${
+              (role === 'FARMER' || role === 'ADMIN') && st === 'Pending'
+                ? `<button class="btn-done" onclick="updateOrderStatus('${o.id}', 'Ready for Pickup')">📦 Ready for Pickup</button>`
+                : ''
+            }
+            ${
+              role === 'ADMIN'
+                ? `<button class="btn-edit" onclick="openEditOrderModal('${o.id}')">✏️ Edit Order</button>
+                   <button class="btn-del" onclick="deleteOrder('${o.id}')">🗑️ Delete Order</button>`
+                : ''
+            }
+          </div>
+        </div>
+      `;
+    })
+    .join('');
+}
+
+async function claimOrder(orderId) {
   try {
-    const res = await fetch('/api/test-email-setup', {
+    await apiRequest(`/api/orders/${orderId}/claim`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ toEmail })
+      body: JSON.stringify({
+        delivery_person_id: currentUser.id,
+        delivery_person_name: currentUser.name,
+        delivery_person_phone: currentUser.phone || ''
+      })
     });
-    const data = await res.json();
-    if (!res.ok) return alert(data.error || 'Email test failed');
-    alert(`✅ ${data.message}`);
+    alert('Order claimed! Farmer & Buyer phone numbers are now visible.');
+    loadOrders();
   } catch (err) {
     alert(err.message);
   }
 }
 
-async function adminCreateUser() {
-  const payload = {
-    role: document.getElementById('adminNewRole').value,
-    name: document.getElementById('adminNewName').value.trim(),
-    email: document.getElementById('adminNewEmail').value.trim(),
-    phone: document.getElementById('adminNewPhone').value.trim(),
-    farmer_id: document.getElementById('adminNewFarmerId').value.trim(),
-    address: document.getElementById('adminNewAddress').value.trim(),
-    password: document.getElementById('adminNewPassword').value
-  };
-  const res = await fetch('/api/admin/users', {
-    method: 'POST',
-    headers: authHeaders(),
-    body: JSON.stringify(payload)
-  });
-  const data = await res.json();
-  if (!res.ok) return alert(data.error || 'Failed to create user');
-  alert('✅ User account created!');
-  document.getElementById('adminNewName').value = '';
-  document.getElementById('adminNewEmail').value = '';
-  document.getElementById('adminNewPhone').value = '';
-  document.getElementById('adminNewFarmerId').value = '';
-  document.getElementById('adminNewAddress').value = '';
-  document.getElementById('adminNewPassword').value = '';
-  loadAdminUsers();
+async function updateOrderStatus(orderId, status) {
+  try {
+    await apiRequest(`/api/orders/${orderId}/status`, {
+      method: 'PATCH',
+      body: JSON.stringify({ status, delivery_status: status })
+    });
+    loadOrders();
+  } catch (err) {
+    alert(err.message);
+  }
 }
 
-async function adminDeleteUser(userId) {
-  if (!confirm('Remove this user account?')) return;
-  const res = await fetch(`/api/admin/users/${userId}`, {
-    method: 'DELETE',
-    headers: authHeaders()
-  });
-  if (res.ok) loadAdminUsers();
+async function deleteOrder(orderId) {
+  if (!confirm('Are you sure you want to permanently delete this order?')) return;
+  try {
+    await apiRequest(`/api/orders/${orderId}?actor_role=${currentUser.role}`, {
+      method: 'DELETE'
+    });
+    loadOrders();
+  } catch (err) {
+    alert(err.message);
+  }
 }
 
-async function loadAdminUsers() {
-  const res = await fetch('/api/admin/users', { headers: authHeaders() });
-  if (!res.ok) return;
-  const users = await res.json();
+// ============================================================
+// MARKETPLACE CROPS (GALLERY UPLOAD + SMART IMAGE + CRUD)
+// ============================================================
+async function loadProducts() {
+  try {
+    const data = await apiRequest('/api/products');
+    const rows = Array.isArray(data.products) ? data.products : [];
+    productsList = rows.length > 0 ? rows : DEFAULT_CROPS;
+  } catch (_) {
+    productsList = DEFAULT_CROPS;
+  }
+  renderCropsGrid();
+}
 
-  const farmers = users.filter(u => u.role === 'farmer').length;
-  const buyers = users.filter(u => u.role === 'buyer').length;
-  const delivery = users.filter(u => u.role === 'delivery').length;
+function renderCropsGrid() {
+  const grid = document.getElementById('cropsGrid');
+  const role = String(currentUser?.role || '').toUpperCase();
+  const myId = String(currentUser?.id || '');
 
-  document.getElementById('adminStatsBar').innerHTML = `
-    <div class="stat-pill"><strong>${users.length}</strong>Total Users</div>
-    <div class="stat-pill"><strong>${farmers}</strong>Farmers</div>
-    <div class="stat-pill"><strong>${buyers}</strong>Buyers</div>
-    <div class="stat-pill"><strong>${delivery}</strong>Delivery Partners</div>
-  `;
+  grid.innerHTML = productsList
+    .map((p) => {
+      const img = getSmartCropImage(p);
+      const isRealDbRow = !String(p.id).startsWith('crop-');
+      const canManageCrop =
+        isRealDbRow &&
+        (role === 'ADMIN' || (role === 'FARMER' && (!p.farmer_id || String(p.farmer_id) === myId)));
 
-  document.getElementById('adminUsersList').innerHTML = users
-    .map(u => `
-      <div class="order-card">
-        <div>
-          <span class="status-badge status-claimed">${u.role}</span>
-          <h3>${u.name}</h3>
-          ${u.email ? `<p>📧 <strong>${u.email}</strong></p>` : '<p style="color:#fbbf24;">⚠️ No Email linked</p>'}
-          <p>📞 ${u.phone}</p>
-          ${u.farmer_id ? `<p>🌾 Farmer ID: <strong>${u.farmer_id}</strong></p>` : ''}
-          ${u.address ? `<p>📍 ${u.address}</p>` : ''}
+      return `
+        <div class="crop-card">
+          <img src="${img}" alt="${p.name}" onerror="this.onerror=null;this.src='${SAFE_SVG_PLACEHOLDER}'" />
+          <div class="crop-info">
+            <div>
+              <h4>${p.name}</h4>
+              <p class="crop-price">₹${p.price} / ${p.unit || 'kg'}</p>
+              <p style="font-size:0.78rem;color:#9ca3af;margin-top:3px;">
+                Farmer: ${p.farmer_name || 'Verified Farmer'} • Stock: ${p.quantity || 50} ${p.unit || 'kg'}
+              </p>
+            </div>
+            <div style="display:flex;flex-wrap:wrap;gap:6px;">
+              <button class="btn-submit" style="margin-top:0;flex:1;" onclick="addToBasket('${p.id}')">
+                + Add to Basket
+              </button>
+              ${
+                canManageCrop
+                  ? `<button class="btn-edit" onclick="openEditCropModal('${p.id}')">✏️ Edit</button>
+                     <button class="btn-del" onclick="deleteCrop('${p.id}')">🗑️</button>`
+                  : ''
+              }
+            </div>
+          </div>
         </div>
-        ${u.role !== 'admin' ? `<button class="btn-danger" style="margin-top:10px;" onclick="adminDeleteUser('${u.id}')">Remove User</button>` : ''}
-      </div>
-    `)
+      `;
+    })
     .join('');
 }
 
-function speakText(text) {
+async function handleAddCrop(e) {
+  e.preventDefault();
+  try {
+    const fileInput = document.getElementById('cropFile');
+    const selectedFile = fileInput && fileInput.files ? fileInput.files[0] : null;
+    const galleryDataUrl = selectedFile ? await compressImageFile(selectedFile) : '';
+    const finalImageUrl = galleryDataUrl || document.getElementById('cropImg').value.trim();
+
+    await apiRequest('/api/products', {
+      method: 'POST',
+      body: JSON.stringify({
+        name: document.getElementById('cropName').value.trim(),
+        price: Number(document.getElementById('cropPrice').value),
+        quantity: Number(document.getElementById('cropQty').value),
+        image_url: finalImageUrl,
+        farmer_id: currentUser.id,
+        farmer_name: currentUser.name,
+        farmer_phone: currentUser.phone || ''
+      })
+    });
+
+    e.target.reset();
+    document.getElementById('cropFileLabel').textContent = 'Photo from Gallery';
+    document.getElementById('cropPreviewWrap').classList.add('hidden');
+    alert('Crop added to marketplace!');
+    loadProducts();
+  } catch (err) {
+    alert(err.message);
+  }
+}
+
+async function deleteCrop(cropId) {
+  if (!confirm('Delete this crop from the marketplace?')) return;
+  try {
+    await apiRequest(
+      `/api/products/${cropId}?actor_role=${currentUser.role}&actor_id=${encodeURIComponent(currentUser.id || '')}`,
+      { method: 'DELETE' }
+    );
+    loadProducts();
+  } catch (err) {
+    alert(err.message);
+  }
+}
+
+// ============================================================
+// ADMIN USERS TABLE
+// ============================================================
+async function loadUsers() {
+  try {
+    const data = await apiRequest('/api/users');
+    usersList = Array.isArray(data.users) ? data.users : [];
+    const tbody = document.getElementById('adminUsersTable');
+    tbody.innerHTML = usersList
+      .map(
+        (u) => `
+        <tr>
+          <td>${u.name || '-'}</td>
+          <td><span class="status-tag tag-delivered">${u.role || 'BUYER'}</span></td>
+          <td>${u.email || '-'}</td>
+          <td>${u.phone || '-'}</td>
+          <td>${u.address || '-'}</td>
+          <td style="white-space:nowrap;">
+            <button class="btn-edit" onclick="openEditUserModal('${u.id}')">✏️ Edit</button>
+            <button class="btn-del" onclick="deleteUser('${u.id}')">🗑️</button>
+          </td>
+        </tr>
+      `
+      )
+      .join('');
+  } catch (_) {}
+}
+
+async function deleteUser(userId) {
+  if (String(userId) === String(currentUser.id)) {
+    return alert('You cannot delete your own active Admin account.');
+  }
+  if (!confirm('Delete this user account permanently?')) return;
+  try {
+    await apiRequest(`/api/users/${userId}?actor_role=${currentUser.role}`, { method: 'DELETE' });
+    loadUsers();
+  } catch (err) {
+    alert(err.message);
+  }
+}
+
+// ============================================================
+// UNIVERSAL EDIT MODAL (CROP WITH GALLERY / ORDER / USER)
+// ============================================================
+function openEditCropModal(cropId) {
+  const crop = productsList.find((p) => String(p.id) === String(cropId));
+  if (!crop) return;
+  currentEditContext = { type: 'crop', id: crop.id };
+  document.getElementById('editModalTitle').textContent = `Edit Crop: ${crop.name}`;
+  document.getElementById('editModalFields').innerHTML = `
+    <div class="field"><label>Crop Name</label><input id="edCropName" value="${crop.name || ''}" required /></div>
+    <div class="field"><label>Price (₹ per kg)</label><input id="edCropPrice" type="number" step="0.5" value="${crop.price || 0}" required /></div>
+    <div class="field"><label>Quantity (kg)</label><input id="edCropQty" type="number" value="${crop.quantity || 50}" required /></div>
+    <div class="field">
+      <label>Replace Photo from Gallery</label>
+      <input id="edCropFile" type="file" accept="image/*" />
+    </div>
+    <div class="field"><label>Or Image URL</label><input id="edCropImg" value="${crop.image_url || ''}" /></div>
+  `;
+  document.getElementById('editModal').classList.remove('hidden');
+}
+
+function openEditOrderModal(orderId) {
+  const order = ordersList.find((o) => String(o.id) === String(orderId));
+  if (!order) return;
+  currentEditContext = { type: 'order', id: order.id };
+  document.getElementById('editModalTitle').textContent = `Edit Order #${order.order_code || ''}`;
+  document.getElementById('editModalFields').innerHTML = `
+    <div class="field"><label>Buyer Name</label><input id="edOrdBuyer" value="${order.buyer_name || ''}" /></div>
+    <div class="field"><label>Buyer Phone</label><input id="edOrdPhone" value="${order.buyer_phone || ''}" /></div>
+    <div class="field"><label>Delivery Address</label><input id="edOrdAddr" value="${order.address || order.delivery_address || ''}" /></div>
+    <div class="field"><label>Total Amount (₹)</label><input id="edOrdTotal" type="number" step="0.01" value="${order.total_amount || 0}" /></div>
+    <div class="field"><label>Order Status</label>
+      <select id="edOrdStatus">
+        <option value="Pending" ${order.status === 'Pending' ? 'selected' : ''}>Pending</option>
+        <option value="Ready for Pickup" ${order.status === 'Ready for Pickup' ? 'selected' : ''}>Ready for Pickup</option>
+        <option value="Out for Delivery" ${order.status === 'Out for Delivery' ? 'selected' : ''}>Out for Delivery</option>
+        <option value="Delivered" ${order.status === 'Delivered' ? 'selected' : ''}>Delivered</option>
+      </select>
+    </div>
+    <div class="field"><label>Delivery Partner Name</label><input id="edOrdDriver" value="${order.delivery_person_name || ''}" /></div>
+  `;
+  document.getElementById('editModal').classList.remove('hidden');
+}
+
+function openEditUserModal(userId) {
+  const user = usersList.find((u) => String(u.id) === String(userId));
+  if (!user) return;
+  currentEditContext = { type: 'user', id: user.id };
+  document.getElementById('editModalTitle').textContent = `Edit User: ${user.name}`;
+  document.getElementById('editModalFields').innerHTML = `
+    <div class="field"><label>Name</label><input id="edUsrName" value="${user.name || ''}" required /></div>
+    <div class="field"><label>Email</label><input id="edUsrEmail" type="email" value="${user.email || ''}" required /></div>
+    <div class="field"><label>Phone</label><input id="edUsrPhone" value="${user.phone || ''}" /></div>
+    <div class="field"><label>Role</label>
+      <select id="edUsrRole">
+        <option value="BUYER" ${user.role === 'BUYER' ? 'selected' : ''}>BUYER</option>
+        <option value="FARMER" ${user.role === 'FARMER' ? 'selected' : ''}>FARMER</option>
+        <option value="DELIVERY" ${user.role === 'DELIVERY' ? 'selected' : ''}>DELIVERY</option>
+        <option value="ADMIN" ${user.role === 'ADMIN' ? 'selected' : ''}>ADMIN</option>
+      </select>
+    </div>
+    <div class="field"><label>Address</label><input id="edUsrAddr" value="${user.address || ''}" /></div>
+  `;
+  document.getElementById('editModal').classList.remove('hidden');
+}
+
+function closeEditModal() {
+  currentEditContext = null;
+  document.getElementById('editModal').classList.add('hidden');
+}
+
+async function submitEditModal(e) {
+  e.preventDefault();
+  if (!currentEditContext) return;
+  try {
+    if (currentEditContext.type === 'crop') {
+      const edFileEl = document.getElementById('edCropFile');
+      const edFile = edFileEl && edFileEl.files ? edFileEl.files[0] : null;
+      const edGalleryUrl = edFile ? await compressImageFile(edFile) : '';
+      const updatedImg = edGalleryUrl || document.getElementById('edCropImg').value.trim();
+
+      await apiRequest(`/api/products/${currentEditContext.id}`, {
+        method: 'PUT',
+        body: JSON.stringify({
+          actor_role: currentUser.role,
+          actor_id: currentUser.id,
+          name: document.getElementById('edCropName').value.trim(),
+          price: Number(document.getElementById('edCropPrice').value),
+          quantity: Number(document.getElementById('edCropQty').value),
+          image_url: updatedImg
+        })
+      });
+      loadProducts();
+    } else if (currentEditContext.type === 'order') {
+      await apiRequest(`/api/orders/${currentEditContext.id}`, {
+        method: 'PUT',
+        body: JSON.stringify({
+          actor_role: currentUser.role,
+          buyer_name: document.getElementById('edOrdBuyer').value.trim(),
+          buyer_phone: document.getElementById('edOrdPhone').value.trim(),
+          address: document.getElementById('edOrdAddr').value.trim(),
+          total_amount: Number(document.getElementById('edOrdTotal').value),
+          status: document.getElementById('edOrdStatus').value,
+          delivery_person_name: document.getElementById('edOrdDriver').value.trim()
+        })
+      });
+      loadOrders();
+    } else if (currentEditContext.type === 'user') {
+      await apiRequest(`/api/users/${currentEditContext.id}`, {
+        method: 'PUT',
+        body: JSON.stringify({
+          actor_role: currentUser.role,
+          name: document.getElementById('edUsrName').value.trim(),
+          email: document.getElementById('edUsrEmail').value.trim(),
+          phone: document.getElementById('edUsrPhone').value.trim(),
+          role: document.getElementById('edUsrRole').value,
+          address: document.getElementById('edUsrAddr').value.trim()
+        })
+      });
+      loadUsers();
+    }
+    closeEditModal();
+  } catch (err) {
+    alert(err.message);
+  }
+}
+
+// ============================================================
+// BASKET & CHECKOUT
+// ============================================================
+function toggleCart(open) {
+  document.getElementById('cartDrawer').classList.toggle('open', open);
+}
+
+function addToBasket(id) {
+  const item = productsList.find((p) => String(p.id) === String(id));
+  if (!item) return;
+  const found = cart.find((c) => String(c.id) === String(id));
+  if (found) {
+    found.quantity += 1;
+  } else {
+    cart.push({
+      id: item.id,
+      name: item.name,
+      price: Number(item.price),
+      quantity: 1,
+      farmer_id: item.farmer_id || '',
+      farmer_name: item.farmer_name || 'Verified Farmer',
+      farmer_phone: item.farmer_phone || ''
+    });
+  }
+  localStorage.setItem('agrivoice_cart', JSON.stringify(cart));
+  updateBasketUI();
+  toggleCart(true);
+}
+
+function removeFromBasket(id) {
+  cart = cart.filter((c) => String(c.id) !== String(id));
+  localStorage.setItem('agrivoice_cart', JSON.stringify(cart));
+  updateBasketUI();
+}
+
+function updateBasketUI() {
+  const count = cart.reduce((sum, it) => sum + it.quantity, 0);
+  const total = cart.reduce((sum, it) => sum + it.price * it.quantity, 0);
+  document.getElementById('cartCount').textContent = count;
+  document.getElementById('basketTotal').textContent = total.toFixed(2);
+
+  const list = document.getElementById('basketList');
+  if (cart.length === 0) {
+    list.innerHTML = `<p style="color:#9ca3af;font-size:0.9rem;">Your basket is empty.</p>`;
+    return;
+  }
+
+  list.innerHTML = cart
+    .map(
+      (it) => `
+      <div class="basket-row">
+        <div>
+          <strong style="text-transform:capitalize;">${it.name}</strong>
+          <div style="font-size:0.82rem;color:#6ee7b7;">
+            ₹${it.price} × ${it.quantity} kg = ₹${(it.price * it.quantity).toFixed(0)}
+          </div>
+        </div>
+        <button style="background:#ef4444;color:#fff;padding:5px 9px;" onclick="removeFromBasket('${it.id}')">✕</button>
+      </div>
+    `
+    )
+    .join('');
+}
+
+async function placeOrder() {
+  if (cart.length === 0) return alert('Your basket is empty!');
+  const address = document.getElementById('deliveryAddressInput').value.trim();
+  if (!address) return alert('Please enter your delivery address.');
+
+  const total = cart.reduce((sum, it) => sum + it.price * it.quantity, 0);
+  try {
+    const res = await apiRequest('/api/orders', {
+      method: 'POST',
+      body: JSON.stringify({
+        buyer_id: currentUser.id,
+        buyer_name: currentUser.name,
+        buyer_email: currentUser.email,
+        buyer_phone: currentUser.phone || '',
+        address,
+        items: cart,
+        total_amount: total,
+        payment_method: 'COD'
+      })
+    });
+
+    cart = [];
+    localStorage.removeItem('agrivoice_cart');
+    updateBasketUI();
+    toggleCart(false);
+    alert(res.message || 'Order placed! Delivery partners have been notified in real time.');
+    await loadOrders();
+  } catch (err) {
+    alert(err.message);
+  }
+}
+
+// ============================================================
+// IOT TELEMETRY & VOICE CONTROLS
+// ============================================================
+async function loadTelemetry() {
+  try {
+    const data = await apiRequest('/api/iot/latest');
+    if (data.reading) {
+      latestIot = data.reading;
+      document.getElementById('valTemp').textContent = `${data.reading.temperature} °C`;
+      document.getElementById('valHum').textContent = `${data.reading.humidity} %`;
+      document.getElementById('valSoil').textContent = `${data.reading.soil_moisture} %`;
+      document.getElementById('valPh').textContent = `${data.reading.ph ?? data.reading.soil_ph ?? '6.7'}`;
+      document.getElementById('valPump').textContent = data.reading.pump_status || 'AUTO';
+      document.getElementById('telemetryTime').textContent =
+        `Updated: ${new Date(data.reading.created_at || Date.now()).toLocaleTimeString()}`;
+    }
+  } catch (_) {}
+}
+
+function speakFarmStatus() {
   if (!('speechSynthesis' in window)) return;
-  window.speechSynthesis.cancel();
-  const utter = new SpeechSynthesisUtterance(text);
-  utter.lang = currentLang === 'ta' ? 'ta-IN' : currentLang === 'hi' ? 'hi-IN' : 'en-IN';
+  const msg = `Farm status: Temperature ${latestIot.temperature} degrees, Humidity ${latestIot.humidity} percent, Soil moisture ${latestIot.soil_moisture} percent, Pump ${latestIot.pump_status}.`;
+  const utter = new SpeechSynthesisUtterance(msg);
+  utter.lang = activeLang === 'ta' ? 'ta-IN' : activeLang === 'hi' ? 'hi-IN' : 'en-IN';
   window.speechSynthesis.speak(utter);
 }
 
-function speakFarmSummary() {
-  if (!latestTelemetry) {
-    speakText('Farm sensors are online. Please log in as a farmer to hear live telemetry.');
-    return;
-  }
-  const t = latestTelemetry;
-  const msg = `Soil moisture is ${t.soil_moisture} percent. Temperature is ${t.temperature} degrees. Soil pH is ${t.soil_ph}. Pest risk is ${t.pest_risk}. Wildlife perimeter is ${t.wildlife_detected ? 'Alert, ' + t.wildlife_type + ' detected' : 'clear'}.`;
-  speakText(msg);
-}
-
 function startVoiceRecognition() {
-  const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
-  if (!SpeechRecognition) {
-    alert('Voice recognition is supported in Chrome / Edge browsers.');
-    return;
-  }
-  const recognition = new SpeechRecognition();
-  recognition.lang = currentLang === 'ta' ? 'ta-IN' : currentLang === 'hi' ? 'hi-IN' : 'en-US';
-  recognition.onresult = (event) => {
-    const command = event.results[0][0].transcript;
-    document.getElementById('voiceTranscript').textContent = `Heard: "${command}"`;
-    const lower = command.toLowerCase();
-    if (lower.includes('logout') || lower.includes('வெளியேறு')) logout();
-    else if (lower.includes('status') || lower.includes('farm') || lower.includes('நிலை')) speakFarmSummary();
-    else if (lower.includes('order') || lower.includes('ஆர்டர்')) loadOrders();
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (!SR) return alert('Voice commands are supported in Chrome and Edge browsers.');
+  const rec = new SR();
+  rec.lang = activeLang === 'ta' ? 'ta-IN' : activeLang === 'hi' ? 'hi-IN' : 'en-IN';
+  rec.onresult = (e) => {
+    const text = e.results[0][0].transcript.toLowerCase();
+    if (text.includes('logout') || text.includes('வெளியேறு')) logout();
+    else if (text.includes('order') || text.includes('ஆர்டர்')) loadOrders();
+    else speakFarmStatus();
   };
-  recognition.start();
+  rec.start();
 }
 
-window.addEventListener('DOMContentLoaded', () => {
-  setLanguage(currentLang);
-  updateLoginRoleUI();
-  if (currentUser && authToken) renderDashboard();
+// ============================================================
+// PWA MOBILE & LAPTOP APP INSTALLATION
+// ============================================================
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('/sw.js').catch(() => {});
+  });
+}
+
+let deferredPrompt = null;
+window.addEventListener('beforeinstallprompt', (e) => {
+  e.preventDefault();
+  deferredPrompt = e;
 });
+
+async function triggerAppInstall() {
+  if (deferredPrompt) {
+    deferredPrompt.prompt();
+    await deferredPrompt.userChoice;
+    deferredPrompt = null;
+    return;
+  }
+  const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent);
+  if (isIOS) {
+    alert('To install Uzhavan Connect on iPhone/iPad:\n1. Tap the Share button at the bottom of Safari.\n2. Tap "Add to Home Screen".');
+  } else {
+    alert(
+      'To install Uzhavan Connect App Shortcut:\n' +
+      '• Laptop (Chrome/Edge): Click the Install icon on the right side of the address bar, or Menu (⋮) → Apps → Install this site as an app.\n' +
+      '• Android Chrome: Tap Menu (⋮) → "Install app".'
+    );
+  }
+}
+
+renderApp();
