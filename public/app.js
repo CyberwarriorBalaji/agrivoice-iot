@@ -4,18 +4,10 @@ let cart = JSON.parse(localStorage.getItem('agrivoice_cart') || '[]');
 let productsList = [];
 let ordersList = [];
 let usersList = [];
-let latestIot = {
-  temperature: 29.2,
-  humidity: 64,
-  soil_moisture: 52,
-  ph: 6.7,
-  pump_status: 'AUTO',
-  wildlife_detected: false
-};
+let latestIot = { temperature: 29.2, humidity: 64, soil_moisture: 52, ph: 6.7, pump_status: 'AUTO' };
 let activeLang = 'en';
 let pollInterval = null;
 let currentEditContext = null;
-let lastSpokenWildlifeAt = 0;
 
 // Guaranteed-load inline SVG fallback (never fails offline or due to hotlink blocking)
 const SAFE_SVG_PLACEHOLDER =
@@ -43,6 +35,7 @@ const CROP_IMAGE_LIBRARY = {
 
 function getSmartCropImage(crop) {
   const raw = String(crop?.image_url || '').trim();
+  // Keep user-uploaded gallery base64 photos or valid custom URLs (except broken old links)
   if (raw && !raw.includes('Finger_millet_grains.jpg')) {
     return raw;
   }
@@ -875,7 +868,7 @@ async function placeOrder() {
 }
 
 // ============================================================
-// IOT TELEMETRY, WILDLIFE INTRUSION ALERTS & VOICE CONTROLS
+// IOT TELEMETRY & VOICE CONTROLS
 // ============================================================
 async function loadTelemetry() {
   try {
@@ -889,35 +882,13 @@ async function loadTelemetry() {
       document.getElementById('valPump').textContent = data.reading.pump_status || 'AUTO';
       document.getElementById('telemetryTime').textContent =
         `Updated: ${new Date(data.reading.created_at || Date.now()).toLocaleTimeString()}`;
-
-      const isIntrusion = Boolean(data.reading.wildlife_detected);
-      const banner = document.getElementById('wildlifeAlertBanner');
-      if (banner) banner.classList.toggle('hidden', !isIntrusion);
-
-      if (isIntrusion && Date.now() - lastSpokenWildlifeAt > 30000) {
-        lastSpokenWildlifeAt = Date.now();
-        speakWildlifeWarning();
-      }
     }
   } catch (_) {}
 }
 
-function speakWildlifeWarning() {
-  if (!('speechSynthesis' in window)) return;
-  const warnings = {
-    en: 'Warning! Wildlife intrusion detected on the farm perimeter.',
-    ta: 'எச்சரிக்கை! பண்ணை எல்லையில் வனவிலங்கு நடமாட்டம் கண்டறியப்பட்டுள்ளது.',
-    hi: 'चेतावनी! खेत की सीमा पर वन्यजीव घुसपैठ का पता चला है।'
-  };
-  const utter = new SpeechSynthesisUtterance(warnings[activeLang] || warnings.en);
-  utter.lang = activeLang === 'ta' ? 'ta-IN' : activeLang === 'hi' ? 'hi-IN' : 'en-IN';
-  window.speechSynthesis.speak(utter);
-}
-
 function speakFarmStatus() {
   if (!('speechSynthesis' in window)) return;
-  const alertNote = latestIot.wildlife_detected ? ' Alert: Wildlife intrusion detected!' : ' Perimeter clear.';
-  const msg = `Farm status: Temperature ${latestIot.temperature} degrees, Humidity ${latestIot.humidity} percent, Soil moisture ${latestIot.soil_moisture} percent, Pump ${latestIot.pump_status}.${alertNote}`;
+  const msg = `Farm status: Temperature ${latestIot.temperature} degrees, Humidity ${latestIot.humidity} percent, Soil moisture ${latestIot.soil_moisture} percent, Pump ${latestIot.pump_status}.`;
   const utter = new SpeechSynthesisUtterance(msg);
   utter.lang = activeLang === 'ta' ? 'ta-IN' : activeLang === 'hi' ? 'hi-IN' : 'en-IN';
   window.speechSynthesis.speak(utter);
