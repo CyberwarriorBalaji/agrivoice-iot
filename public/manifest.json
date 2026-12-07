@@ -1,0 +1,25 @@
+{
+  "name": "AgriVoice Connect + 3D IoT",
+  "short_name": "AgriVoice",
+  "description": "Voice & ESP32 Sensor-Connected 3D Smart Farming & Direct Marketplace",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "background_color": "#062117",
+  "theme_color": "#10b981",
+  "icons": [
+    {
+      "src": "/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}
