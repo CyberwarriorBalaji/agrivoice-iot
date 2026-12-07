@@ -3,6 +3,7 @@ const express = require('express');
 const cors = require('cors');
 const path = require('path');
 const crypto = require('crypto');
+const bcrypt = require('bcryptjs');
 const { createClient } = require('@supabase/supabase-js');
 
 const app = express();
@@ -49,12 +50,29 @@ function ensureSupabase(res) {
 function sanitizeUser(user) {
   if (!user) return null;
   const { password, password_hash, ...safe } = user;
-  return safe;
+  return {
+    ...safe,
+    role: String(safe.role || 'buyer').toUpperCase()
+  };
 }
 
 function generateToken(user) {
   const payload = `${user.id || user.email}:${Date.now()}:${crypto.randomBytes(12).toString('hex')}`;
   return Buffer.from(payload).toString('base64');
+}
+
+async function verifyPassword(plainPassword, storedPassword) {
+  if (!storedPassword) return false;
+  const sha256Pass = crypto.createHash('sha256').update(plainPassword).digest('hex');
+
+  if (
+    storedPassword.startsWith('$2a$') ||
+    storedPassword.startsWith('$2b$') ||
+    storedPassword.startsWith('$2y$')
+  ) {
+    return bcrypt.compare(plainPassword, storedPassword);
+  }
+  return storedPassword === plainPassword || storedPassword === sha256Pass;
 }
 
 // ============================================================
@@ -91,12 +109,16 @@ app.post('/api/register', async (req, res) => {
     const { data: existing } = await supabase
       .from('users')
       .select('id')
-      .eq('email', cleanEmail)
+      .ilike('email', cleanEmail)
       .maybeSingle();
 
     if (existing) {
       return res.status(409).json({ error: 'An account with this email already exists.' });
     }
+
+    const hashedPassword = await bcrypt.hash(password, 10);
+    // Store lowercase role to satisfy PostgreSQL users_role_check constraints
+    const dbRole = normalizedRole.toLowerCase();
 
     const { data: created, error } = await supabase
       .from('users')
@@ -105,9 +127,9 @@ app.post('/api/register', async (req, res) => {
           name: name.trim(),
           email: cleanEmail,
           phone: (phone || '').trim(),
-          role: normalizedRole,
+          role: dbRole,
           address: (address || '').trim(),
-          password
+          password: hashedPassword
         }
       ])
       .select()
@@ -147,7 +169,9 @@ app.post('/api/login', async (req, res) => {
     }
 
     const storedPass = user.password || user.password_hash || '';
-    if (storedPass !== password) {
+    const isValid = await verifyPassword(password, storedPass);
+
+    if (!isValid) {
       return res.status(401).json({ error: 'Incorrect password.' });
     }
 
@@ -207,9 +231,10 @@ app.post('/api/reset-password', async (req, res) => {
       return res.status(400).json({ error: 'Invalid or expired 6-digit OTP.' });
     }
 
+    const hashedPassword = await bcrypt.hash(newPassword, 10);
     const { error } = await supabase
       .from('users')
-      .update({ password: newPassword })
+      .update({ password: hashedPassword })
       .ilike('email', cleanEmail);
 
     if (error) throw error;
@@ -664,7 +689,12 @@ app.get('/api/users', async (req, res) => {
       .order('created_at', { ascending: false });
 
     if (error) throw error;
-    res.json({ users: data || [] });
+    res.json({
+      users: (data || []).map((u) => ({
+        ...u,
+        role: String(u.role || 'buyer').toUpperCase()
+      }))
+    });
   } catch (err) {
     res.status(500).json({ error: err.message || 'Failed to load users.' });
   }
@@ -686,7 +716,7 @@ app.put('/api/users/:id', async (req, res) => {
         name,
         email: String(email || '').trim().toLowerCase(),
         phone,
-        role: String(userRole || 'BUYER').toUpperCase(),
+        role: String(userRole || 'buyer').toLowerCase(),
         address
       })
       .eq('id', id)
@@ -694,7 +724,7 @@ app.put('/api/users/:id', async (req, res) => {
       .single();
 
     if (error) throw error;
-    res.json({ message: 'User updated.', user: data });
+    res.json({ message: 'User updated.', user: sanitizeUser(data) });
   } catch (err) {
     res.status(500).json({ error: err.message || 'Failed to update user.' });
   }
