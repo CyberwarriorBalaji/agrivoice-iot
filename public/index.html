@@ -24,7 +24,7 @@
       --green-dark: #064e3b;
       --amber-btn: #f59e0b;
       --red-btn: #ef4444;
-      --blue-btn: #1e3a5f;
+      --blue-btn: #2563eb;
       --text-primary: #f0fdf4;
       --text-secondary: #a7f3d0;
       --text-muted: #9ca3af;
@@ -145,6 +145,20 @@
       background: #0d9488;
       color: #ffffff;
       padding: 7px 12px;
+      font-size: 0.82rem;
+    }
+
+    .btn-edit {
+      background: var(--blue-btn);
+      color: #ffffff;
+      padding: 7px 11px;
+      font-size: 0.82rem;
+    }
+
+    .btn-del {
+      background: var(--red-btn);
+      color: #ffffff;
+      padding: 7px 11px;
       font-size: 0.82rem;
     }
 
@@ -272,7 +286,7 @@
     }
 
     .btn-speak {
-      background: var(--blue-btn);
+      background: #1e3a5f;
       color: #dbeafe;
       padding: 9px 15px;
       font-size: 0.88rem;
@@ -436,6 +450,25 @@
       font-size: 0.95rem;
     }
 
+    /* Admin Users Table */
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.85rem;
+      margin-top: 8px;
+    }
+
+    th, td {
+      padding: 9px 10px;
+      border-bottom: 1px solid #164430;
+      text-align: left;
+    }
+
+    th {
+      color: #6ee7b7;
+      background: #081e15;
+    }
+
     /* Slide-Out Cart Drawer */
     .basket-drawer {
       position: fixed;
@@ -475,6 +508,27 @@
       display: flex;
       justify-content: space-between;
       align-items: center;
+    }
+
+    /* Edit Modal */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.72);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      z-index: 120;
+    }
+
+    .modal-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border-card);
+      border-radius: 14px;
+      padding: 20px;
+      width: 100%;
+      max-width: 440px;
     }
 
     .hidden {
@@ -659,7 +713,7 @@
       </div>
     </div>
 
-    <!-- 5. FARMER CROP LISTING FORM (ONLY VISIBLE WHEN LOGGED IN AS FARMER OR ADMIN) -->
+    <!-- 5. FARMER CROP LISTING FORM (FARMER & ADMIN) -->
     <div id="farmerAddCropPanel" class="panel hidden">
       <div class="panel-header">
         <div class="panel-title">🌾 Add Produce to Marketplace</div>
@@ -686,6 +740,43 @@
       <div id="cropsGrid" class="crops-grid"></div>
     </div>
 
+    <!-- 7. ADMIN FULL CONTROL: MANAGE ALL USERS (BUYERS, FARMERS, DELIVERY) -->
+    <div id="adminUsersPanel" class="panel hidden">
+      <div class="panel-header">
+        <div class="panel-title">🛡️ Admin Control — Manage Buyers, Farmers &amp; Delivery Persons</div>
+        <button class="btn-refresh" onclick="loadUsers()">🔄 Refresh Users</button>
+      </div>
+      <div style="overflow-x:auto;">
+        <table>
+          <thead>
+            <tr>
+              <th>Name</th>
+              <th>Role</th>
+              <th>Email</th>
+              <th>Phone</th>
+              <th>Address</th>
+              <th>Admin Actions</th>
+            </tr>
+          </thead>
+          <tbody id="adminUsersTable"></tbody>
+        </table>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- UNIVERSAL EDIT MODAL (FOR ADMIN & FARMER) -->
+  <div id="editModal" class="modal-backdrop hidden">
+    <div class="modal-card">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;">
+        <h3 id="editModalTitle">Edit Details</h3>
+        <button style="background:#ef4444;color:#fff;padding:4px 9px;" onclick="closeEditModal()">✕</button>
+      </div>
+      <form id="editModalForm" onsubmit="submitEditModal(event)">
+        <div id="editModalFields"></div>
+        <button type="submit" class="btn-submit">Save Changes</button>
+      </form>
+    </div>
   </div>
 
   <!-- YOUR FARM BASKET DRAWER -->
@@ -716,9 +807,11 @@
     let cart = JSON.parse(localStorage.getItem('agrivoice_cart') || '[]');
     let productsList = [];
     let ordersList = [];
+    let usersList = [];
     let latestIot = { temperature: 29.2, humidity: 64, soil_moisture: 52, ph: 6.7, pump_status: 'AUTO' };
     let activeLang = 'en';
     let pollInterval = null;
+    let currentEditContext = null;
 
     const DEFAULT_CROPS = [
       {
@@ -930,11 +1023,13 @@
         'hidden',
         role !== 'FARMER' && role !== 'ADMIN'
       );
+      document.getElementById('adminUsersPanel').classList.toggle('hidden', role !== 'ADMIN');
 
       updateBasketUI();
       loadTelemetry();
       loadProducts();
       loadOrders();
+      if (role === 'ADMIN') loadUsers();
 
       if (pollInterval) clearInterval(pollInterval);
       pollInterval = setInterval(() => {
@@ -943,7 +1038,7 @@
       }, 15000);
     }
 
-    // Cross-Role Orders Loader (Buyer, Farmer, Delivery & Admin)
+    // Cross-Role Orders Loader
     async function loadOrders() {
       if (!currentUser) return;
       const role = String(currentUser.role || 'BUYER').toUpperCase();
@@ -1027,6 +1122,12 @@
                       ? `<button class="btn-done" onclick="updateOrderStatus('${o.id}', 'Delivered')">✅ Mark Delivered</button>`
                       : ''
                   }
+                  ${
+                    role === 'ADMIN'
+                      ? `<button class="btn-edit" onclick="openEditOrderModal('${o.id}')">✏️ Edit</button>
+                         <button class="btn-del" onclick="deleteOrder('${o.id}')">🗑️ Delete</button>`
+                      : ''
+                  }
                 </div>
               </div>
             `;
@@ -1055,13 +1156,19 @@
                 <div><strong>Delivery Person:</strong> ${partnerText}</div>
                 <div><strong>Address:</strong> ${o.address || o.delivery_address || 'N/A'}</div>
               </div>
-              ${
-                (role === 'FARMER' || role === 'ADMIN') && st === 'Pending'
-                  ? `<div class="order-btns">
-                       <button class="btn-done" onclick="updateOrderStatus('${o.id}', 'Ready for Pickup')">📦 Ready for Pickup</button>
-                     </div>`
-                  : ''
-              }
+              <div class="order-btns">
+                ${
+                  (role === 'FARMER' || role === 'ADMIN') && st === 'Pending'
+                    ? `<button class="btn-done" onclick="updateOrderStatus('${o.id}', 'Ready for Pickup')">📦 Ready for Pickup</button>`
+                    : ''
+                }
+                ${
+                  role === 'ADMIN'
+                    ? `<button class="btn-edit" onclick="openEditOrderModal('${o.id}')">✏️ Edit Order</button>
+                       <button class="btn-del" onclick="deleteOrder('${o.id}')">🗑️ Delete Order</button>`
+                    : ''
+                }
+              </div>
             </div>
           `;
         })
@@ -1097,7 +1204,19 @@
       }
     }
 
-    // Marketplace & Basket
+    async function deleteOrder(orderId) {
+      if (!confirm('Are you sure you want to permanently delete this order?')) return;
+      try {
+        await apiRequest(`/api/orders/${orderId}?actor_role=${currentUser.role}`, {
+          method: 'DELETE'
+        });
+        loadOrders();
+      } catch (err) {
+        alert(err.message);
+      }
+    }
+
+    // Marketplace Crops (Farmer & Admin Edit/Delete Permissions)
     async function loadProducts() {
       try {
         const data = await apiRequest('/api/products');
@@ -1111,10 +1230,18 @@
 
     function renderCropsGrid() {
       const grid = document.getElementById('cropsGrid');
+      const role = String(currentUser?.role || '').toUpperCase();
+      const myId = String(currentUser?.id || '');
+
       grid.innerHTML = productsList
         .map((p, idx) => {
           const fallback = DEFAULT_CROPS[idx % DEFAULT_CROPS.length].image_url;
           const img = p.image_url || fallback;
+          const isRealDbRow = !String(p.id).startsWith('crop-');
+          const canManageCrop =
+            isRealDbRow &&
+            (role === 'ADMIN' || (role === 'FARMER' && (!p.farmer_id || String(p.farmer_id) === myId)));
+
           return `
             <div class="crop-card">
               <img src="${img}" alt="${p.name}" onerror="this.src='${fallback}'" />
@@ -1123,12 +1250,20 @@
                   <h4>${p.name}</h4>
                   <p class="crop-price">₹${p.price} / ${p.unit || 'kg'}</p>
                   <p style="font-size:0.78rem;color:#9ca3af;margin-top:3px;">
-                    Farmer: ${p.farmer_name || 'Verified Farmer'}
+                    Farmer: ${p.farmer_name || 'Verified Farmer'} • Stock: ${p.quantity || 50} ${p.unit || 'kg'}
                   </p>
                 </div>
-                <button class="btn-submit" style="margin-top:0;" onclick="addToBasket('${p.id}')">
-                  + Add to Basket
-                </button>
+                <div style="display:flex;flex-wrap:wrap;gap:6px;">
+                  <button class="btn-submit" style="margin-top:0;flex:1;" onclick="addToBasket('${p.id}')">
+                    + Add to Basket
+                  </button>
+                  ${
+                    canManageCrop
+                      ? `<button class="btn-edit" onclick="openEditCropModal('${p.id}')">✏️ Edit</button>
+                         <button class="btn-del" onclick="deleteCrop('${p.id}')">🗑️</button>`
+                      : ''
+                  }
+                </div>
               </div>
             </div>
           `;
@@ -1159,6 +1294,175 @@
       }
     }
 
+    async function deleteCrop(cropId) {
+      if (!confirm('Delete this crop from the marketplace?')) return;
+      try {
+        await apiRequest(
+          `/api/products/${cropId}?actor_role=${currentUser.role}&actor_id=${encodeURIComponent(currentUser.id || '')}`,
+          { method: 'DELETE' }
+        );
+        loadProducts();
+      } catch (err) {
+        alert(err.message);
+      }
+    }
+
+    // Admin Users Table
+    async function loadUsers() {
+      try {
+        const data = await apiRequest('/api/users');
+        usersList = Array.isArray(data.users) ? data.users : [];
+        const tbody = document.getElementById('adminUsersTable');
+        tbody.innerHTML = usersList
+          .map(
+            (u) => `
+            <tr>
+              <td>${u.name || '-'}</td>
+              <td><span class="status-tag tag-delivered">${u.role || 'BUYER'}</span></td>
+              <td>${u.email || '-'}</td>
+              <td>${u.phone || '-'}</td>
+              <td>${u.address || '-'}</td>
+              <td style="white-space:nowrap;">
+                <button class="btn-edit" onclick="openEditUserModal('${u.id}')">✏️ Edit</button>
+                <button class="btn-del" onclick="deleteUser('${u.id}')">🗑️</button>
+              </td>
+            </tr>
+          `
+          )
+          .join('');
+      } catch (_) {}
+    }
+
+    async function deleteUser(userId) {
+      if (String(userId) === String(currentUser.id)) {
+        return alert('You cannot delete your own active Admin account.');
+      }
+      if (!confirm('Delete this user account permanently?')) return;
+      try {
+        await apiRequest(`/api/users/${userId}?actor_role=${currentUser.role}`, { method: 'DELETE' });
+        loadUsers();
+      } catch (err) {
+        alert(err.message);
+      }
+    }
+
+    // Universal Edit Modal (Crop / Order / User)
+    function openEditCropModal(cropId) {
+      const crop = productsList.find((p) => String(p.id) === String(cropId));
+      if (!crop) return;
+      currentEditContext = { type: 'crop', id: crop.id };
+      document.getElementById('editModalTitle').textContent = `Edit Crop: ${crop.name}`;
+      document.getElementById('editModalFields').innerHTML = `
+        <div class="field"><label>Crop Name</label><input id="edCropName" value="${crop.name || ''}" required /></div>
+        <div class="field"><label>Price (₹ per kg)</label><input id="edCropPrice" type="number" step="0.5" value="${crop.price || 0}" required /></div>
+        <div class="field"><label>Quantity (kg)</label><input id="edCropQty" type="number" value="${crop.quantity || 50}" required /></div>
+        <div class="field"><label>Image URL</label><input id="edCropImg" value="${crop.image_url || ''}" /></div>
+      `;
+      document.getElementById('editModal').classList.remove('hidden');
+    }
+
+    function openEditOrderModal(orderId) {
+      const order = ordersList.find((o) => String(o.id) === String(orderId));
+      if (!order) return;
+      currentEditContext = { type: 'order', id: order.id };
+      document.getElementById('editModalTitle').textContent = `Edit Order #${order.order_code || ''}`;
+      document.getElementById('editModalFields').innerHTML = `
+        <div class="field"><label>Buyer Name</label><input id="edOrdBuyer" value="${order.buyer_name || ''}" /></div>
+        <div class="field"><label>Buyer Phone</label><input id="edOrdPhone" value="${order.buyer_phone || ''}" /></div>
+        <div class="field"><label>Delivery Address</label><input id="edOrdAddr" value="${order.address || order.delivery_address || ''}" /></div>
+        <div class="field"><label>Total Amount (₹)</label><input id="edOrdTotal" type="number" step="0.01" value="${order.total_amount || 0}" /></div>
+        <div class="field"><label>Order Status</label>
+          <select id="edOrdStatus">
+            <option value="Pending" ${order.status === 'Pending' ? 'selected' : ''}>Pending</option>
+            <option value="Ready for Pickup" ${order.status === 'Ready for Pickup' ? 'selected' : ''}>Ready for Pickup</option>
+            <option value="Out for Delivery" ${order.status === 'Out for Delivery' ? 'selected' : ''}>Out for Delivery</option>
+            <option value="Delivered" ${order.status === 'Delivered' ? 'selected' : ''}>Delivered</option>
+          </select>
+        </div>
+        <div class="field"><label>Delivery Partner Name</label><input id="edOrdDriver" value="${order.delivery_person_name || ''}" /></div>
+      `;
+      document.getElementById('editModal').classList.remove('hidden');
+    }
+
+    function openEditUserModal(userId) {
+      const user = usersList.find((u) => String(u.id) === String(userId));
+      if (!user) return;
+      currentEditContext = { type: 'user', id: user.id };
+      document.getElementById('editModalTitle').textContent = `Edit User: ${user.name}`;
+      document.getElementById('editModalFields').innerHTML = `
+        <div class="field"><label>Name</label><input id="edUsrName" value="${user.name || ''}" required /></div>
+        <div class="field"><label>Email</label><input id="edUsrEmail" type="email" value="${user.email || ''}" required /></div>
+        <div class="field"><label>Phone</label><input id="edUsrPhone" value="${user.phone || ''}" /></div>
+        <div class="field"><label>Role</label>
+          <select id="edUsrRole">
+            <option value="BUYER" ${user.role === 'BUYER' ? 'selected' : ''}>BUYER</option>
+            <option value="FARMER" ${user.role === 'FARMER' ? 'selected' : ''}>FARMER</option>
+            <option value="DELIVERY" ${user.role === 'DELIVERY' ? 'selected' : ''}>DELIVERY</option>
+            <option value="ADMIN" ${user.role === 'ADMIN' ? 'selected' : ''}>ADMIN</option>
+          </select>
+        </div>
+        <div class="field"><label>Address</label><input id="edUsrAddr" value="${user.address || ''}" /></div>
+      `;
+      document.getElementById('editModal').classList.remove('hidden');
+    }
+
+    function closeEditModal() {
+      currentEditContext = null;
+      document.getElementById('editModal').classList.add('hidden');
+    }
+
+    async function submitEditModal(e) {
+      e.preventDefault();
+      if (!currentEditContext) return;
+      try {
+        if (currentEditContext.type === 'crop') {
+          await apiRequest(`/api/products/${currentEditContext.id}`, {
+            method: 'PUT',
+            body: JSON.stringify({
+              actor_role: currentUser.role,
+              actor_id: currentUser.id,
+              name: document.getElementById('edCropName').value.trim(),
+              price: Number(document.getElementById('edCropPrice').value),
+              quantity: Number(document.getElementById('edCropQty').value),
+              image_url: document.getElementById('edCropImg').value.trim()
+            })
+          });
+          loadProducts();
+        } else if (currentEditContext.type === 'order') {
+          await apiRequest(`/api/orders/${currentEditContext.id}`, {
+            method: 'PUT',
+            body: JSON.stringify({
+              actor_role: currentUser.role,
+              buyer_name: document.getElementById('edOrdBuyer').value.trim(),
+              buyer_phone: document.getElementById('edOrdPhone').value.trim(),
+              address: document.getElementById('edOrdAddr').value.trim(),
+              total_amount: Number(document.getElementById('edOrdTotal').value),
+              status: document.getElementById('edOrdStatus').value,
+              delivery_person_name: document.getElementById('edOrdDriver').value.trim()
+            })
+          });
+          loadOrders();
+        } else if (currentEditContext.type === 'user') {
+          await apiRequest(`/api/users/${currentEditContext.id}`, {
+            method: 'PUT',
+            body: JSON.stringify({
+              actor_role: currentUser.role,
+              name: document.getElementById('edUsrName').value.trim(),
+              email: document.getElementById('edUsrEmail').value.trim(),
+              phone: document.getElementById('edUsrPhone').value.trim(),
+              role: document.getElementById('edUsrRole').value,
+              address: document.getElementById('edUsrAddr').value.trim()
+            })
+          });
+          loadUsers();
+        }
+        closeEditModal();
+      } catch (err) {
+        alert(err.message);
+      }
+    }
+
+    // Basket & Checkout
     function toggleCart(open) {
       document.getElementById('cartDrawer').classList.toggle('open', open);
     }
