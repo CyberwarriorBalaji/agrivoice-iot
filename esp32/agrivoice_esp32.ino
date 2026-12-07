@@ -1,78 +1,133 @@
-/*
-  AgriVoice Connect + 3D IoT — ESP32 Firmware (v3.9)
-*/
-
 #include <WiFi.h>
+#include <WiFiClientSecure.h>
 #include <HTTPClient.h>
-#include "DHT.h"
+#include <DHT.h>
 
-const char* WIFI_SSID = "YOUR_WIFI_SSID";
-const char* WIFI_PASSWORD = "YOUR_WIFI_PASSWORD";
-const char* SERVER_URL = "https://agrivoice-iot.vercel.app/api/iot-data";
-const char* FARMER_ID = "SEC25SC059";
+// 1. Wi-Fi (Wokwi)
+const char* ssid = "Wokwi-GUEST";
+const char* password = "";
 
-#define DHTPIN 4
-#define DHTTYPE DHT11
+// 2. Your Exact Vercel Backend Endpoint
+const char* serverUrl = "https://agrivoice-iot.vercel.app/api/iot/readings";
+
+// 3. Hardware Device ID
+const char* DEVICE_ID = "ESP32-FARM-01";
+
+// 4. Pins & Sensor Type
 #define SOIL_PIN 34
-#define PIR_PIN 13
-#define PUMP_PIN 26
-#define BUZZER_PIN 12
+#define DHT_PIN 4
+#define DHT_TYPE DHT22
+#define RELAY_PIN 26
+#define PIR_PIN 27
+#define BUZZER_PIN 25
 
-DHT dht(DHTPIN, DHTTYPE);
+DHT dht(DHT_PIN, DHT_TYPE);
 
-void setup() {
-  Serial.begin(115200);
-  pinMode(PIR_PIN, INPUT);
-  pinMode(PUMP_PIN, OUTPUT);
-  pinMode(BUZZER_PIN, OUTPUT);
-  dht.begin();
+const int DRY_VALUE = 3200;
+const int WET_VALUE = 1400;
 
-  WiFi.begin(WIFI_SSID, WIFI_PASSWORD);
-  while (WiFi.status() != WL_CONNECTED) {
-    delay(500);
-  }
+unsigned long lastSend = 0;
+unsigned long alarmUntil = 0;
+unsigned long lastMotion = 0;
+bool motionEvent = false;
+bool buzzerOn = false;
+
+void buzz(bool on) {
+  if (on == buzzerOn) return;
+  buzzerOn = on;
+  if (on) tone(BUZZER_PIN, 1000);
+  else noTone(BUZZER_PIN);
 }
 
-void loop() {
-  float humidity = dht.readHumidity();
-  float temperature = dht.readTemperature();
-  if (isnan(humidity)) humidity = 60.0;
-  if (isnan(temperature)) temperature = 28.0;
-
+void sendData(bool motion) {
   int rawSoil = analogRead(SOIL_PIN);
-  int soilMoisture = constrain(map(rawSoil, 4095, 1200, 0, 100), 0, 100);
+  int soilMoisture = map(rawSoil, DRY_VALUE, WET_VALUE, 0, 100);
+  soilMoisture = constrain(soilMoisture, 0, 100);
+
+  float temperature = dht.readTemperature();
+  float humidity = dht.readHumidity();
+
+  if (isnan(temperature) || isnan(humidity)) {
+    temperature = 28.5;
+    humidity = 65.0;
+  }
 
   String pumpStatus = "OFF";
   if (soilMoisture < 35) {
-    digitalWrite(PUMP_PIN, HIGH);
+    digitalWrite(RELAY_PIN, HIGH);
     pumpStatus = "ON";
   } else {
-    digitalWrite(PUMP_PIN, LOW);
+    digitalWrite(RELAY_PIN, LOW);
   }
 
-  bool wildlifeDetected = digitalRead(PIR_PIN) == HIGH;
-  digitalWrite(BUZZER_PIN, wildlifeDetected ? HIGH : LOW);
+  float soilPh = 6.8;
+
+  Serial.println("Moisture: " + String(soilMoisture) + "% | Temp: " + String(temperature, 1) + "C | Pump: " + pumpStatus + " | Motion: " + String(motion ? 1 : 0));
 
   if (WiFi.status() == WL_CONNECTED) {
+    WiFiClientSecure client;
+    client.setInsecure();
+
     HTTPClient http;
-    http.begin(SERVER_URL);
+    http.setFollowRedirects(HTTPC_STRICT_FOLLOW_REDIRECTS);
+    http.begin(client, serverUrl);
     http.addHeader("Content-Type", "application/json");
 
-    String payload = "{";
-    payload += "\"farmer_id\":\"" + String(FARMER_ID) + "\",";
-    payload += "\"soil_moisture\":" + String(soilMoisture) + ",";
-    payload += "\"temperature\":" + String(temperature, 1) + ",";
-    payload += "\"humidity\":" + String(humidity, 1) + ",";
-    payload += "\"pump_status\":\"" + pumpStatus + "\",";
-    payload += "\"wildlife_detected\":" + String(wildlifeDetected ? "true" : "false") + ",";
-    payload += "\"wildlife_type\":\"" + String(wildlifeDetected ? "Nocturnal Wildlife (PIR)" : "None") + "\",";
-    payload += "\"soil_ph\":6.5,";
-    payload += "\"soil_npk\":\"Optimal (N:P:K Balanced)\"";
-    payload += "}";
+    String jsonPayload = "{";
+    jsonPayload += "\"device_id\":\"" + String(DEVICE_ID) + "\",";
+    jsonPayload += "\"temperature\":" + String(temperature, 1) + ",";
+    jsonPayload += "\"humidity\":" + String(humidity, 1) + ",";
+    jsonPayload += "\"soil_moisture\":" + String(soilMoisture) + ",";
+    jsonPayload += "\"ph\":" + String(soilPh, 1) + ",";
+    jsonPayload += "\"pump_status\":\"" + pumpStatus + "\"";
+    jsonPayload += "}";
 
-    http.POST(payload);
+    int httpCode = http.POST(jsonPayload);
+    Serial.println("POST /api/iot/readings -> HTTP " + String(httpCode));
+    if (httpCode > 0) {
+      Serial.println(http.getString());
+    }
     http.end();
   }
+}
 
-  delay(5000);
+void setup() {
+  Serial.begin(115200);
+  dht.begin();
+
+  pinMode(RELAY_PIN, OUTPUT);
+  digitalWrite(RELAY_PIN, LOW);
+
+  pinMode(PIR_PIN, INPUT);
+  pinMode(BUZZER_PIN, OUTPUT);
+
+  WiFi.begin(ssid, password, 6);
+  Serial.print("Connecting to WiFi");
+  while (WiFi.status() != WL_CONNECTED) {
+    delay(500);
+    Serial.print(".");
+  }
+  Serial.println("\nConnected!");
+}
+
+void loop() {
+  unsigned long now = millis();
+
+  // Direct PIR trigger: 1 click rings the buzzer immediately
+  if (digitalRead(PIR_PIN) == HIGH && (lastMotion == 0 || now - lastMotion > 15000)) {
+    lastMotion = now;
+    alarmUntil = now + 4000;
+    motionEvent = true;
+    Serial.println("MOTION DETECTED - Buzzer ON");
+  }
+
+  buzz(now < alarmUntil);
+
+  if (motionEvent || now - lastSend >= 5000) {
+    lastSend = now;
+    sendData(motionEvent);
+    motionEvent = false;
+  }
+
+  delay(50);
 }
