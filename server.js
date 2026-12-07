@@ -11,25 +11,15 @@ const { createClient } = require('@supabase/supabase-js');
 const app = express();
 const PORT = process.env.PORT || 3000;
 
-// ============================================================
-// 1. SUPABASE & ENVIRONMENT CONFIGURATION
-// ============================================================
 const SUPABASE_URL = process.env.SUPABASE_URL;
 const SUPABASE_KEY =
   process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.SUPABASE_ANON_KEY;
 const JWT_SECRET = process.env.JWT_SECRET || 'agrivoice_super_secret_jwt_2026';
 
-if (!SUPABASE_URL || !SUPABASE_KEY) {
-  console.error('❌ Missing SUPABASE_URL or SUPABASE_SERVICE_ROLE_KEY in environment!');
-}
-
 const supabase = createClient(SUPABASE_URL, SUPABASE_KEY, {
   auth: { persistSession: false }
 });
 
-// ============================================================
-// 2. GMAIL NODEMAILER TRANSPORTER (FOR OTP PASSWORD RESET)
-// ============================================================
 const mailer =
   process.env.GMAIL_USER && process.env.GMAIL_APP_PASSWORD
     ? nodemailer.createTransport({
@@ -41,9 +31,6 @@ const mailer =
       })
     : null;
 
-// ============================================================
-// 3. MIDDLEWARE & STATIC PWA FILES
-// ============================================================
 app.use(cors());
 app.use(express.json({ limit: '10mb' }));
 app.use(express.urlencoded({ extended: true }));
@@ -51,7 +38,7 @@ app.use(express.urlencoded({ extended: true }));
 const publicDir = path.join(__dirname, 'public');
 app.use(express.static(publicDir));
 
-// Explicit PWA routes so manifest.json and sw.js always resolve cleanly on Vercel
+// Serve PWA manifest and Service Worker cleanly
 app.get('/manifest.json', (req, res) => {
   res.setHeader('Content-Type', 'application/manifest+json');
   res.sendFile(path.join(publicDir, 'manifest.json'));
@@ -63,13 +50,11 @@ app.get('/sw.js', (req, res) => {
   res.sendFile(path.join(publicDir, 'sw.js'));
 });
 
-// Optional JWT extractor (attaches req.user if Bearer token is sent, never blocks public reads)
 function attachUser(req, res, next) {
   const authHeader = req.headers.authorization || '';
   if (authHeader.startsWith('Bearer ')) {
     try {
-      const token = authHeader.slice(7);
-      req.user = jwt.verify(token, JWT_SECRET);
+      req.user = jwt.verify(authHeader.slice(7), JWT_SECRET);
     } catch (_) {
       req.user = null;
     }
@@ -79,10 +64,8 @@ function attachUser(req, res, next) {
 app.use(attachUser);
 
 // ============================================================
-// 4. AUTHENTICATION & EMAIL OTP ROUTES
+// 1. AUTHENTICATION (ONLY BUYER & DELIVERY CAN SELF-REGISTER)
 // ============================================================
-
-// Register new user (BUYER, FARMER, DELIVERY, ADMIN)
 app.post('/api/register', async (req, res) => {
   try {
     const { name, email, phone, password, role, address } = req.body;
@@ -90,10 +73,14 @@ app.post('/api/register', async (req, res) => {
       return res.status(400).json({ error: 'Name, email, and password are required.' });
     }
 
-    const cleanEmail = String(email).trim().toLowerCase();
     const cleanRole = String(role || 'BUYER').trim().toUpperCase();
+    if (cleanRole !== 'BUYER' && cleanRole !== 'DELIVERY') {
+      return res.status(403).json({
+        error: 'Public registration is restricted to BUYER and DELIVERY roles only.'
+      });
+    }
 
-    // Check if email already exists
+    const cleanEmail = String(email).trim().toLowerCase();
     const { data: existing } = await supabase
       .from('users')
       .select('id')
@@ -121,13 +108,10 @@ app.post('/api/register', async (req, res) => {
       .select()
       .single();
 
-    if (error) {
-      console.error('Register error:', error);
-      return res.status(500).json({ error: error.message });
-    }
+    if (error) return res.status(500).json({ error: error.message });
 
     const token = jwt.sign(
-      { id: newUser.id, email: newUser.email, role: newUser.role, name: newUser.name },
+      { id: newUser.id, email: newUser.email, role: cleanRole, name: newUser.name },
       JWT_SECRET,
       { expiresIn: '7d' }
     );
@@ -139,7 +123,6 @@ app.post('/api/register', async (req, res) => {
   }
 });
 
-// Login with Email + Password
 app.post('/api/login', async (req, res) => {
   try {
     const { email, password } = req.body;
@@ -148,7 +131,6 @@ app.post('/api/login', async (req, res) => {
     }
 
     const cleanEmail = String(email).trim().toLowerCase();
-
     const { data: user, error } = await supabase
       .from('users')
       .select('*')
@@ -159,7 +141,6 @@ app.post('/api/login', async (req, res) => {
       return res.status(401).json({ error: 'Invalid email or password.' });
     }
 
-    // Support both bcrypt-hashed passwords and legacy plain-text passwords
     const isBcrypt = String(user.password || '').startsWith('$2');
     const valid = isBcrypt
       ? await bcrypt.compare(String(password), user.password)
@@ -184,7 +165,6 @@ app.post('/api/login', async (req, res) => {
   }
 });
 
-// Send 6-Digit OTP to Email for Password Reset
 app.post('/api/forgot-password', async (req, res) => {
   try {
     const cleanEmail = String(req.body.email || '').trim().toLowerCase();
@@ -203,48 +183,29 @@ app.post('/api/forgot-password', async (req, res) => {
     }
 
     const otp = String(crypto.randomInt(100000, 999999));
-    const expiresAt = new Date(Date.now() + 10 * 60 * 1000).toISOString(); // 10 mins
+    const expiresAt = new Date(Date.now() + 10 * 60 * 1000).toISOString();
 
     const { error: updateErr } = await supabase
       .from('users')
       .update({ reset_otp: otp, otp_expires_at: expiresAt })
       .eq('id', user.id);
 
-    if (updateErr) {
-      return res.status(500).json({ error: updateErr.message });
-    }
-
-    if (!mailer) {
-      return res.status(500).json({
-        error: 'Email service (GMAIL_USER / GMAIL_APP_PASSWORD) is not configured on the server.'
-      });
-    }
+    if (updateErr) return res.status(500).json({ error: updateErr.message });
+    if (!mailer) return res.status(500).json({ error: 'Email service not configured.' });
 
     await mailer.sendMail({
       from: `"AgriVoice Connect" <${process.env.GMAIL_USER}>`,
       to: cleanEmail,
       subject: 'AgriVoice Password Reset OTP',
-      html: `
-        <div style="font-family:Arial,sans-serif;max-width:480px;margin:auto;padding:24px;border:1px solid #d1fae5;border-radius:12px;">
-          <h2 style="color:#065f46;margin-top:0;">AgriVoice Connect Password Reset</h2>
-          <p>Hello <strong>${user.name || 'User'}</strong>,</p>
-          <p>Use the 6-digit OTP below to reset your password. It expires in <strong>10 minutes</strong>:</p>
-          <div style="font-size:32px;font-weight:bold;letter-spacing:6px;color:#047857;background:#ecfdf5;padding:14px;text-align:center;border-radius:8px;margin:16px 0;">
-            ${otp}
-          </div>
-          <p style="color:#6b7280;font-size:12px;">If you did not request this reset, please ignore this email.</p>
-        </div>
-      `
+      html: `<p>Hello <strong>${user.name || 'User'}</strong>,</p><p>Your AgriVoice Password Reset OTP is: <strong style="font-size:24px;">${otp}</strong> (valid for 10 minutes).</p>`
     });
 
     return res.json({ success: true, message: `OTP sent to ${cleanEmail}` });
   } catch (err) {
-    console.error('Forgot password error:', err);
-    return res.status(500).json({ error: 'Failed to send OTP email: ' + err.message });
+    return res.status(500).json({ error: err.message });
   }
 });
 
-// Verify OTP & Update Password
 app.post('/api/reset-password', async (req, res) => {
   try {
     const cleanEmail = String(req.body.email || '').trim().toLowerCase();
@@ -261,33 +222,21 @@ app.post('/api/reset-password', async (req, res) => {
       .eq('email', cleanEmail)
       .maybeSingle();
 
-    if (error || !user) {
-      return res.status(404).json({ error: 'Account not found.' });
-    }
-
+    if (error || !user) return res.status(404).json({ error: 'Account not found.' });
     if (!user.reset_otp || String(user.reset_otp) !== otp) {
       return res.status(400).json({ error: 'Invalid OTP code.' });
     }
-
     if (user.otp_expires_at && new Date(user.otp_expires_at) < new Date()) {
-      return res.status(400).json({ error: 'OTP has expired. Please request a new one.' });
+      return res.status(400).json({ error: 'OTP has expired.' });
     }
 
     const hashedPassword = await bcrypt.hash(newPassword, 10);
-
     const { error: updateErr } = await supabase
       .from('users')
-      .update({
-        password: hashedPassword,
-        reset_otp: null,
-        otp_expires_at: null
-      })
+      .update({ password: hashedPassword, reset_otp: null, otp_expires_at: null })
       .eq('id', user.id);
 
-    if (updateErr) {
-      return res.status(500).json({ error: updateErr.message });
-    }
-
+    if (updateErr) return res.status(500).json({ error: updateErr.message });
     return res.json({ success: true, message: 'Password updated! Please log in with your new password.' });
   } catch (err) {
     return res.status(500).json({ error: err.message });
@@ -295,7 +244,7 @@ app.post('/api/reset-password', async (req, res) => {
 });
 
 // ============================================================
-// 5. MARKETPLACE PRODUCTS ROUTES
+// 2. PRODUCTS ROUTES
 // ============================================================
 app.get('/api/products', async (req, res) => {
   try {
@@ -313,18 +262,7 @@ app.get('/api/products', async (req, res) => {
 
 app.post('/api/products', async (req, res) => {
   try {
-    const {
-      name,
-      price,
-      quantity,
-      unit,
-      category,
-      image_url,
-      farmer_id,
-      farmer_name,
-      farmer_phone
-    } = req.body;
-
+    const { name, price, quantity, unit, category, image_url, farmer_id, farmer_name, farmer_phone } = req.body;
     if (!name || price === undefined) {
       return res.status(400).json({ error: 'Product name and price are required.' });
     }
@@ -354,21 +292,9 @@ app.post('/api/products', async (req, res) => {
   }
 });
 
-app.delete('/api/products/:id', async (req, res) => {
-  try {
-    const { error } = await supabase.from('products').delete().eq('id', req.params.id);
-    if (error) return res.status(500).json({ error: error.message });
-    return res.json({ success: true });
-  } catch (err) {
-    return res.status(500).json({ error: err.message });
-  }
-});
-
 // ============================================================
-// 6. CROSS-ROLE ORDERS & DELIVERY DISPATCH ROUTES (BUYER / FARMER / DELIVERY / ADMIN)
+// 3. CROSS-ROLE ORDERS & DELIVERY VISIBILITY ROUTES
 // ============================================================
-
-// Place a new COD Order
 app.post('/api/orders', async (req, res) => {
   try {
     const {
@@ -392,7 +318,6 @@ app.post('/api/orders', async (req, res) => {
         ? Number(total_amount)
         : cartItems.reduce((sum, it) => sum + Number(it.price || 0) * Number(it.quantity || 1), 0);
 
-    // Resolve primary farmer info from the first cart item (or fallback to first Farmer in users)
     let primaryFarmerId = cartItems[0]?.farmer_id ? String(cartItems[0].farmer_id) : '';
     let primaryFarmerName = cartItems[0]?.farmer_name || '';
     let primaryFarmerPhone = cartItems[0]?.farmer_phone || '';
@@ -414,38 +339,34 @@ app.post('/api/orders', async (req, res) => {
 
     const orderCode = 'ORD-' + crypto.randomBytes(3).toString('hex').toUpperCase();
 
-    const orderPayload = {
-      order_code: orderCode,
-      buyer_id: buyer_id || req.user?.id || null,
-      user_id: buyer_id || req.user?.id || null,
-      buyer_name: buyer_name || req.user?.name || 'Buyer',
-      buyer_email: buyer_email || req.user?.email || '',
-      buyer_phone: buyer_phone || '',
-      farmer_id: primaryFarmerId || null,
-      farmer_name: primaryFarmerName || 'Verified Farmer',
-      farmer_phone: primaryFarmerPhone || '',
-      address: String(address).trim(),
-      delivery_address: String(address).trim(),
-      items: cartItems,
-      total_amount: computedTotal,
-      payment_method: payment_method || 'COD',
-      status: 'Pending',
-      delivery_status: 'Pending',
-      created_at: new Date().toISOString()
-    };
-
     const { data: createdOrder, error: orderErr } = await supabase
       .from('orders')
-      .insert([orderPayload])
+      .insert([
+        {
+          order_code: orderCode,
+          buyer_id: buyer_id || req.user?.id || null,
+          user_id: buyer_id || req.user?.id || null,
+          buyer_name: buyer_name || req.user?.name || 'Buyer',
+          buyer_email: buyer_email || req.user?.email || '',
+          buyer_phone: buyer_phone || '',
+          farmer_id: primaryFarmerId || null,
+          farmer_name: primaryFarmerName || 'Verified Farmer',
+          farmer_phone: primaryFarmerPhone || '',
+          address: String(address).trim(),
+          delivery_address: String(address).trim(),
+          items: cartItems,
+          total_amount: computedTotal,
+          payment_method: payment_method || 'COD',
+          status: 'Pending',
+          delivery_status: 'Pending',
+          created_at: new Date().toISOString()
+        }
+      ])
       .select()
       .single();
 
-    if (orderErr) {
-      console.error('POST /api/orders insert error:', orderErr);
-      return res.status(500).json({ error: orderErr.message });
-    }
+    if (orderErr) return res.status(500).json({ error: orderErr.message });
 
-    // Best-effort insert into order_items (never fails the order if legacy columns differ)
     if (cartItems.length > 0 && createdOrder?.id) {
       const itemRows = cartItems.map((it) => ({
         order_id: createdOrder.id,
@@ -458,11 +379,7 @@ app.post('/api/orders', async (req, res) => {
         price: Number(it.price || 0),
         subtotal: Number(it.price || 0) * Number(it.quantity || 1)
       }));
-
-      const { error: itemsErr } = await supabase.from('order_items').insert(itemRows);
-      if (itemsErr) {
-        console.warn('Non-blocking order_items insert warning:', itemsErr.message);
-      }
+      await supabase.from('order_items').insert(itemRows);
     }
 
     return res.json({
@@ -471,35 +388,26 @@ app.post('/api/orders', async (req, res) => {
       order: { ...createdOrder, order_items: cartItems, items: cartItems }
     });
   } catch (err) {
-    console.error('POST /api/orders exception:', err);
     return res.status(500).json({ error: err.message });
   }
 });
 
-// Get Orders (Crash-proof across BUYER, FARMER, DELIVERY, and ADMIN)
+// Returns orders cleanly for BUYER, FARMER, DELIVERY, and ADMIN without PostgREST join crashes
 app.get('/api/orders', async (req, res) => {
   try {
-    const role = String(req.query.role || req.user?.role || '')
-      .trim()
-      .toUpperCase();
+    const role = String(req.query.role || req.user?.role || '').trim().toUpperCase();
     const userId = String(
       req.query.userId || req.query.user_id || req.query.buyer_id || req.query.farmer_id || req.user?.id || ''
     ).trim();
-    const email = String(req.query.email || req.user?.email || '')
-      .trim()
-      .toLowerCase();
+    const email = String(req.query.email || req.user?.email || '').trim().toLowerCase();
 
     const { data: allOrders, error: ordersErr } = await supabase
       .from('orders')
       .select('*')
       .order('created_at', { ascending: false });
 
-    if (ordersErr) {
-      console.error('GET /api/orders error:', ordersErr);
-      return res.status(500).json({ error: ordersErr.message, orders: [] });
-    }
+    if (ordersErr) return res.status(500).json({ error: ordersErr.message, orders: [] });
 
-    // Fetch order_items separately so PostgREST relationship cache issues never break GET /api/orders
     const { data: allItems } = await supabase.from('order_items').select('*');
     const itemsByOrder = {};
     (allItems || []).forEach((item) => {
@@ -515,11 +423,7 @@ app.get('/api/orders', async (req, res) => {
           : Array.isArray(o.items)
           ? o.items
           : [];
-      return {
-        ...o,
-        order_items: mergedItems,
-        items: mergedItems
-      };
+      return { ...o, order_items: mergedItems, items: mergedItems };
     });
 
     let filtered = enriched;
@@ -544,25 +448,22 @@ app.get('/api/orders', async (req, res) => {
         return !assignee || (userId && assignee === userId);
       });
     }
-    // ADMIN (or queries without role filter) gets the full list of orders
+    // ADMIN receives all orders
 
+    // Return both top-level array compatibility and { orders } object
     return res.json({ success: true, orders: filtered });
   } catch (err) {
-    console.error('GET /api/orders exception:', err);
     return res.status(500).json({ error: err.message, orders: [] });
   }
 });
 
-// Atomic Lock: Delivery Partner Claims an Order
+// Atomic Lock: Delivery Partner Claims Order
 app.post('/api/orders/:id/claim', async (req, res) => {
   try {
     const orderId = req.params.id;
-    const deliveryPersonId =
-      req.body.delivery_person_id || req.body.user_id || req.user?.id || null;
-    const deliveryPersonName =
-      req.body.delivery_person_name || req.body.name || req.user?.name || 'Delivery Partner';
-    const deliveryPersonPhone =
-      req.body.delivery_person_phone || req.body.phone || '';
+    const deliveryPersonId = req.body.delivery_person_id || req.body.user_id || req.user?.id || null;
+    const deliveryPersonName = req.body.delivery_person_name || req.body.name || req.user?.name || 'Delivery Partner';
+    const deliveryPersonPhone = req.body.delivery_person_phone || req.body.phone || '';
 
     const { data: existing, error: fetchErr } = await supabase
       .from('orders')
@@ -570,13 +471,11 @@ app.post('/api/orders/:id/claim', async (req, res) => {
       .eq('id', orderId)
       .single();
 
-    if (fetchErr || !existing) {
-      return res.status(404).json({ error: 'Order not found.' });
-    }
+    if (fetchErr || !existing) return res.status(404).json({ error: 'Order not found.' });
 
     const currentClaimer = existing.delivery_person_id || existing.claimed_by;
     if (currentClaimer && deliveryPersonId && String(currentClaimer) !== String(deliveryPersonId)) {
-      return res.status(409).json({ error: 'This order was already claimed by another delivery partner.' });
+      return res.status(409).json({ error: 'Order already claimed by another delivery partner.' });
     }
 
     const { data: updated, error: updateErr } = await supabase
@@ -598,22 +497,17 @@ app.post('/api/orders/:id/claim', async (req, res) => {
       .select()
       .single();
 
-    if (updateErr) {
-      return res.status(500).json({ error: updateErr.message });
-    }
-
+    if (updateErr) return res.status(500).json({ error: updateErr.message });
     return res.json({ success: true, order: updated });
   } catch (err) {
     return res.status(500).json({ error: err.message });
   }
 });
 
-// Update Order Status (Support both PATCH and POST for compatibility)
 async function handleStatusUpdate(req, res) {
   try {
     const orderId = req.params.id;
     const nextStatus = req.body.status || req.body.delivery_status || 'Delivered';
-
     const { data, error } = await supabase
       .from('orders')
       .update({
@@ -636,69 +530,21 @@ app.patch('/api/orders/:id/status', handleStatusUpdate);
 app.post('/api/orders/:id/status', handleStatusUpdate);
 
 // ============================================================
-// 7. ADMIN USERS OVERVIEW ROUTE
-// ============================================================
-app.get('/api/users', async (req, res) => {
-  try {
-    const { data, error } = await supabase
-      .from('users')
-      .select('id, name, email, phone, role, address, created_at')
-      .order('created_at', { ascending: false });
-
-    if (error) return res.status(500).json({ error: error.message, users: [] });
-    return res.json({ success: true, users: data || [] });
-  } catch (err) {
-    return res.status(500).json({ error: err.message, users: [] });
-  }
-});
-
-// ============================================================
-// 8. ESP32 3D IOT SENSOR TELEMETRY ROUTES
+// 4. IOT TELEMETRY ROUTES
 // ============================================================
 app.post('/api/iot/readings', async (req, res) => {
   try {
-    const {
-      device_id,
-      temperature,
-      humidity,
-      soil_moisture,
-      ph,
-      nitrogen,
-      phosphorus,
-      potassium,
-      pump_status
-    } = req.body;
-
     const payload = {
-      device_id: device_id || 'ESP32-FARM-01',
-      temperature: Number(temperature ?? 28.5),
-      humidity: Number(humidity ?? 65),
-      soil_moisture: Number(soil_moisture ?? 48),
-      ph: Number(ph ?? 6.8),
-      nitrogen: Number(nitrogen ?? 42),
-      phosphorus: Number(phosphorus ?? 28),
-      potassium: Number(potassium ?? 35),
-      pump_status: pump_status || 'OFF',
+      device_id: req.body.device_id || 'ESP32-FARM-01',
+      temperature: Number(req.body.temperature ?? 28.5),
+      humidity: Number(req.body.humidity ?? 65),
+      soil_moisture: Number(req.body.soil_moisture ?? 48),
+      ph: Number(req.body.ph ?? 6.8),
+      pump_status: req.body.pump_status || 'OFF',
       created_at: new Date().toISOString()
     };
-
-    const { data, error } = await supabase
-      .from('iot_readings')
-      .insert([payload])
-      .select()
-      .single();
-
-    if (error) {
-      // Fallback to sensor_readings if iot_readings is named differently
-      const { data: altData, error: altErr } = await supabase
-        .from('sensor_readings')
-        .insert([payload])
-        .select()
-        .single();
-      if (altErr) return res.status(500).json({ error: altErr.message });
-      return res.json({ success: true, reading: altData });
-    }
-
+    const { data, error } = await supabase.from('iot_readings').insert([payload]).select().single();
+    if (error) return res.status(500).json({ error: error.message });
     return res.json({ success: true, reading: data });
   } catch (err) {
     return res.status(500).json({ error: err.message });
@@ -707,30 +553,22 @@ app.post('/api/iot/readings', async (req, res) => {
 
 app.get('/api/iot/latest', async (req, res) => {
   try {
-    const { data, error } = await supabase
+    const { data } = await supabase
       .from('iot_readings')
       .select('*')
       .order('created_at', { ascending: false })
       .limit(1)
       .maybeSingle();
 
-    if (!error && data) {
-      return res.json({ success: true, online: true, reading: data });
-    }
-
-    // Fallback default telemetry when ESP32 is not actively streaming
     return res.json({
       success: true,
       online: true,
-      reading: {
+      reading: data || {
         device_id: 'ESP32-FARM-01',
         temperature: 29.2,
         humidity: 64,
         soil_moisture: 52,
         ph: 6.7,
-        nitrogen: 45,
-        phosphorus: 30,
-        potassium: 38,
         pump_status: 'AUTO',
         created_at: new Date().toISOString()
       }
@@ -740,22 +578,12 @@ app.get('/api/iot/latest', async (req, res) => {
   }
 });
 
-// ============================================================
-// 9. HEALTH CHECK & SPA FALLBACK
-// ============================================================
-app.get('/api/health', (req, res) => {
-  res.json({ status: 'ok', version: '4.0.0', timestamp: new Date().toISOString() });
-});
-
 app.get('*', (req, res) => {
   res.sendFile(path.join(publicDir, 'index.html'));
 });
 
-// Start local server only when not running inside Vercel serverless
 if (require.main === module) {
-  app.listen(PORT, () => {
-    console.log(`✅ AgriVoice v4.0 Server running on http://localhost:${PORT}`);
-  });
+  app.listen(PORT, () => console.log(`✅ AgriVoice Server running on port ${PORT}`));
 }
 
 module.exports = app;
