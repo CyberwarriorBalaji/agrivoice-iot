@@ -5,9 +5,9 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>AgriVoice Connect + 3D IoT</title>
 
-  <!-- PWA Manifest & Mobile/Desktop App Install Support -->
+  <!-- PWA App Install & Mobile/Laptop Shortcut Support -->
   <link rel="manifest" href="/manifest.json" />
-  <meta name="theme-color" content="#10b981" />
+  <meta name="theme-color" content="#0d6e46" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
@@ -16,15 +16,17 @@
 
   <style>
     :root {
-      --bg-dark: #051b11;
-      --card-bg: #0b291b;
-      --card-border: #16442f;
-      --emerald: #10b981;
-      --emerald-dark: #059669;
-      --amber: #f59e0b;
-      --red: #ef4444;
-      --blue: #3b82f6;
-      --text-main: #ecfdf5;
+      --bg-page: #071912;
+      --bg-card: #0c261b;
+      --bg-inner: #081e15;
+      --border-card: #164430;
+      --green-btn: #10b981;
+      --green-dark: #064e3b;
+      --amber-btn: #f59e0b;
+      --red-btn: #ef4444;
+      --blue-btn: #1e3a5f;
+      --text-primary: #f0fdf4;
+      --text-secondary: #a7f3d0;
       --text-muted: #9ca3af;
     }
 
@@ -36,17 +38,17 @@
     }
 
     body {
-      background: radial-gradient(circle at top, #0a3120 0%, var(--bg-dark) 65%);
-      color: var(--text-main);
+      background-color: var(--bg-page);
+      color: var(--text-primary);
       min-height: 100vh;
-      padding-bottom: 60px;
+      padding-bottom: 50px;
     }
 
-    /* Header */
-    header {
-      background: rgba(6, 33, 23, 0.95);
-      border-bottom: 1px solid var(--card-border);
-      padding: 14px 24px;
+    /* Top Header Bar */
+    .topbar {
+      background: #061c13;
+      border-bottom: 1px solid var(--border-card);
+      padding: 12px 24px;
       display: flex;
       flex-wrap: wrap;
       align-items: center;
@@ -54,39 +56,40 @@
       gap: 12px;
       position: sticky;
       top: 0;
-      z-index: 50;
-      backdrop-filter: blur(8px);
+      z-index: 40;
     }
 
-    .brand {
+    .brand-group {
       display: flex;
       align-items: center;
       gap: 12px;
     }
 
-    .brand-icon {
+    .brand-logo {
       width: 42px;
       height: 42px;
+      background: #10b981;
+      color: #042f1e;
       border-radius: 10px;
-      background: linear-gradient(135deg, #10b981, #047857);
       display: flex;
       align-items: center;
       justify-content: center;
       font-size: 22px;
+      font-weight: bold;
     }
 
-    .brand h1 {
+    .brand-title h1 {
       font-size: 1.15rem;
       font-weight: 700;
       color: #ffffff;
     }
 
-    .brand p {
+    .brand-title p {
       font-size: 0.78rem;
-      color: #6ee7b7;
+      color: var(--text-secondary);
     }
 
-    .header-actions {
+    .nav-controls {
       display: flex;
       flex-wrap: wrap;
       align-items: center;
@@ -98,84 +101,80 @@
       border: none;
       border-radius: 8px;
       font-weight: 600;
-      transition: transform 0.12s ease, opacity 0.15s ease;
+      transition: opacity 0.15s ease, transform 0.1s ease;
     }
 
     button:active {
-      transform: scale(0.97);
+      transform: scale(0.98);
     }
 
     .btn-install {
-      background: var(--emerald);
+      background: #10b981;
       color: #042f1e;
-      padding: 8px 14px;
+      padding: 8px 13px;
       font-size: 0.85rem;
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
     }
 
     .btn-cart {
-      background: var(--amber);
+      background: var(--amber-btn);
       color: #1f1300;
       padding: 8px 14px;
       font-size: 0.85rem;
     }
 
-    .lang-btn {
-      background: #133c29;
+    .btn-lang {
+      background: #113626;
       color: #d1fae5;
-      padding: 7px 11px;
-      font-size: 0.82rem;
+      padding: 7px 12px;
+      font-size: 0.84rem;
     }
 
-    .lang-btn.active {
-      background: var(--emerald);
+    .btn-lang.active {
+      background: var(--green-btn);
       color: #042f1e;
     }
 
     .btn-logout {
-      background: var(--red);
-      color: #fff;
+      background: var(--red-btn);
+      color: #ffffff;
       padding: 8px 14px;
       font-size: 0.85rem;
     }
 
     .btn-refresh {
       background: #0d9488;
-      color: #fff;
-      padding: 7px 13px;
+      color: #ffffff;
+      padding: 7px 12px;
       font-size: 0.82rem;
     }
 
-    /* Container & Cards */
-    .container {
-      max-width: 1180px;
-      margin: 22px auto;
+    /* Main Container & Cards */
+    .main-wrap {
+      max-width: 1140px;
+      margin: 20px auto;
       padding: 0 16px;
       display: flex;
       flex-direction: column;
-      gap: 18px;
+      gap: 16px;
     }
 
-    .card {
-      background: var(--card-bg);
-      border: 1px solid var(--card-border);
+    .panel {
+      background: var(--bg-card);
+      border: 1px solid var(--border-card);
       border-radius: 14px;
       padding: 20px;
-      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.25);
     }
 
-    .card-header {
+    .panel-header {
       display: flex;
       flex-wrap: wrap;
       align-items: center;
       justify-content: space-between;
       gap: 10px;
-      margin-bottom: 14px;
+      margin-bottom: 12px;
     }
 
-    .card-title {
+    .panel-title {
       font-size: 1.12rem;
       font-weight: 700;
       display: flex;
@@ -184,255 +183,283 @@
     }
 
     /* Auth Box */
-    .auth-wrapper {
-      max-width: 460px;
-      margin: 40px auto;
+    .auth-box {
+      max-width: 440px;
+      margin: 36px auto;
     }
 
-    .tabs {
+    .auth-tabs {
       display: flex;
       gap: 8px;
       margin-bottom: 16px;
     }
 
-    .tab-btn {
+    .auth-tab {
       flex: 1;
       padding: 10px;
-      background: #123826;
-      color: #a7f3d0;
+      background: #123828;
+      color: var(--text-secondary);
     }
 
-    .tab-btn.active {
-      background: var(--emerald);
+    .auth-tab.active {
+      background: var(--green-btn);
       color: #042f1e;
     }
 
-    .form-group {
+    .field {
       margin-bottom: 12px;
     }
 
-    .form-group label {
+    .field label {
       display: block;
       font-size: 0.84rem;
-      color: #a7f3d0;
+      color: var(--text-secondary);
       margin-bottom: 5px;
     }
 
-    input, select, textarea {
+    input, select {
       width: 100%;
       padding: 10px 12px;
       border-radius: 8px;
-      border: 1px solid #1e563c;
-      background: #061e13;
+      border: 1px solid #1c543c;
+      background: #061810;
       color: #ffffff;
       font-size: 0.92rem;
     }
 
-    input:focus, select:focus, textarea:focus {
+    input:focus, select:focus {
       outline: none;
-      border-color: var(--emerald);
+      border-color: var(--green-btn);
     }
 
-    .btn-primary {
+    .btn-submit {
       width: 100%;
-      background: var(--emerald);
+      background: var(--green-btn);
       color: #042f1e;
       padding: 11px;
       font-size: 0.95rem;
-      margin-top: 6px;
+      margin-top: 4px;
     }
 
-    .link-btn {
+    .btn-link {
       background: none;
       color: #6ee7b7;
       text-decoration: underline;
-      font-size: 0.85rem;
+      font-size: 0.84rem;
       padding: 4px 0;
     }
 
-    /* Status Pill & IoT Grid */
-    .status-banner {
-      margin-top: 10px;
-      background: rgba(16, 185, 129, 0.14);
-      border: 1px solid rgba(16, 185, 129, 0.35);
-      padding: 9px 14px;
-      border-radius: 8px;
+    /* Voice Bar */
+    .voice-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .voice-btns {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .btn-voice {
+      background: var(--amber-btn);
+      color: #1f1300;
+      padding: 9px 15px;
       font-size: 0.88rem;
-      color: #6ee7b7;
+    }
+
+    .btn-speak {
+      background: var(--blue-btn);
+      color: #dbeafe;
+      padding: 9px 15px;
+      font-size: 0.88rem;
+    }
+
+    /* System Online Bar */
+    .online-pill {
+      margin-top: 12px;
+      background: #064e3b;
+      border: 1px solid #059669;
+      border-radius: 8px;
+      padding: 9px 14px;
+      font-size: 0.88rem;
+      color: #ecfdf5;
       display: flex;
       flex-wrap: wrap;
       justify-content: space-between;
-      gap: 10px;
+      gap: 8px;
     }
 
-    .iot-grid {
+    /* 3D IoT Telemetry Strip */
+    .telemetry-strip {
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
-      gap: 12px;
-      margin-top: 12px;
+      grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+      gap: 10px;
+      margin-top: 14px;
     }
 
-    .iot-tile {
-      background: #072014;
-      border: 1px solid #174932;
+    .telemetry-item {
+      background: var(--bg-inner);
+      border: 1px solid var(--border-card);
       border-radius: 10px;
-      padding: 12px;
+      padding: 10px;
       text-align: center;
     }
 
-    .iot-tile span {
+    .telemetry-item small {
       display: block;
-      font-size: 0.78rem;
       color: var(--text-muted);
+      font-size: 0.76rem;
     }
 
-    .iot-tile strong {
-      font-size: 1.25rem;
-      color: #34d399;
-      margin-top: 4px;
+    .telemetry-item strong {
       display: block;
+      color: #34d399;
+      font-size: 1.15rem;
+      margin-top: 3px;
     }
 
     /* Orders & Delivery Cards */
     .orders-grid {
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(310px, 1fr));
+      grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
       gap: 14px;
     }
 
-    .order-card {
-      background: #072014;
-      border: 1px solid #1a5238;
+    .order-box {
+      background: var(--bg-inner);
+      border: 1px solid #1b523a;
       border-radius: 12px;
-      padding: 15px;
+      padding: 14px;
       display: flex;
       flex-direction: column;
       gap: 8px;
     }
 
-    .order-top {
+    .order-head {
       display: flex;
       justify-content: space-between;
       align-items: center;
-      gap: 8px;
     }
 
-    .badge {
-      padding: 4px 10px;
+    .status-tag {
+      padding: 3px 10px;
       border-radius: 999px;
       font-size: 0.76rem;
       font-weight: 700;
       text-transform: uppercase;
     }
 
-    .badge-pending { background: rgba(245, 158, 11, 0.2); color: #fbbf24; }
-    .badge-transit { background: rgba(59, 130, 246, 0.2); color: #60a5fa; }
-    .badge-delivered { background: rgba(16, 185, 129, 0.2); color: #34d399; }
+    .tag-pending { background: rgba(245, 158, 11, 0.2); color: #fbbf24; }
+    .tag-claimed { background: rgba(59, 130, 246, 0.22); color: #60a5fa; }
+    .tag-delivered { background: rgba(16, 185, 129, 0.22); color: #34d399; }
 
-    .order-meta {
-      font-size: 0.86rem;
-      color: #d1fae5;
-      line-height: 1.45;
-    }
-
-    .order-items-box {
-      background: #0b2b1c;
+    .items-pill {
+      background: #0e2e20;
       padding: 8px 10px;
       border-radius: 8px;
-      font-size: 0.84rem;
-      color: #a7f3d0;
+      font-size: 0.85rem;
+      color: var(--text-secondary);
     }
 
-    .order-actions {
+    .order-details {
+      font-size: 0.85rem;
+      color: #d1fae5;
+      line-height: 1.48;
+    }
+
+    .order-btns {
       display: flex;
       flex-wrap: wrap;
       gap: 8px;
-      margin-top: 6px;
+      margin-top: 4px;
     }
 
     .btn-claim {
-      background: var(--amber);
+      background: var(--amber-btn);
       color: #1f1300;
       padding: 8px 12px;
       font-size: 0.84rem;
     }
 
-    .btn-deliver {
-      background: var(--emerald);
+    .btn-done {
+      background: var(--green-btn);
       color: #042f1e;
       padding: 8px 12px;
       font-size: 0.84rem;
     }
 
-    /* Marketplace Products Grid */
-    .products-grid {
+    /* Marketplace Grid */
+    .crops-grid {
       display: grid;
       grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
       gap: 16px;
       margin-top: 12px;
     }
 
-    .product-card {
-      background: #072014;
-      border: 1px solid #184e35;
+    .crop-card {
+      background: var(--bg-inner);
+      border: 1px solid var(--border-card);
       border-radius: 12px;
       overflow: hidden;
       display: flex;
       flex-direction: column;
     }
 
-    .product-card img {
+    .crop-card img {
       width: 100%;
       height: 155px;
       object-fit: cover;
-      background: #0e3824;
+      background: #0d3323;
     }
 
-    .product-body {
+    .crop-info {
       padding: 14px;
-      flex: 1;
       display: flex;
       flex-direction: column;
       justify-content: space-between;
+      flex: 1;
       gap: 10px;
     }
 
-    .product-body h4 {
+    .crop-info h4 {
       font-size: 1.02rem;
-      color: #fff;
       text-transform: capitalize;
     }
 
-    .product-price {
-      font-size: 0.95rem;
+    .crop-price {
       color: #34d399;
       font-weight: 700;
+      font-size: 0.95rem;
     }
 
-    /* Cart Drawer */
-    .cart-drawer {
+    /* Slide-Out Cart Drawer */
+    .basket-drawer {
       position: fixed;
       top: 0;
       right: -380px;
-      width: 350px;
+      width: 340px;
       max-width: 92vw;
       height: 100vh;
-      background: #072216;
-      border-left: 1px solid #1a5238;
+      background: #071e14;
+      border-left: 1px solid var(--border-card);
       padding: 20px;
       z-index: 100;
       display: flex;
       flex-direction: column;
       justify-content: space-between;
       transition: right 0.25s ease;
-      box-shadow: -8px 0 30px rgba(0, 0, 0, 0.5);
+      box-shadow: -8px 0 28px rgba(0, 0, 0, 0.55);
     }
 
-    .cart-drawer.open {
+    .basket-drawer.open {
       right: 0;
     }
 
-    .cart-items-list {
+    .basket-list {
       flex: 1;
       overflow-y: auto;
       margin: 14px 0;
@@ -441,8 +468,8 @@
       gap: 10px;
     }
 
-    .cart-item {
-      background: #0d3221;
+    .basket-row {
+      background: #0d2f20;
       padding: 10px;
       border-radius: 8px;
       display: flex;
@@ -453,300 +480,249 @@
     .hidden {
       display: none !important;
     }
-
-    table {
-      width: 100%;
-      border-collapse: collapse;
-      font-size: 0.85rem;
-      margin-top: 10px;
-    }
-
-    th, td {
-      padding: 9px 10px;
-      border-bottom: 1px solid #184b33;
-      text-align: left;
-    }
-
-    th {
-      color: #6ee7b7;
-      background: #072014;
-    }
   </style>
 </head>
 <body>
 
-  <!-- TOP NAVIGATION BAR -->
-  <header>
-    <div class="brand">
-      <div class="brand-icon">🌱</div>
-      <div>
+  <!-- TOP BAR -->
+  <header class="topbar">
+    <div class="brand-group">
+      <div class="brand-logo">🌱</div>
+      <div class="brand-title">
         <h1>AgriVoice Connect (AgriVoice + 3D IoT)</h1>
         <p>Voice &amp; ESP32 Sensor-Connected 3D Smart Farming &amp; Direct Marketplace</p>
       </div>
     </div>
 
-    <div class="header-actions">
+    <div class="nav-controls">
       <button id="installAppBtn" class="btn-install" onclick="triggerAppInstall()">
         📲 Install App
       </button>
-      <button id="cartToggleBtn" class="btn-cart hidden" onclick="toggleCart(true)">
+      <button id="cartOpenBtn" class="btn-cart hidden" onclick="toggleCart(true)">
         🛒 <span data-i18n="cart">Cart</span> <span id="cartCount">0</span>
       </button>
-      <button class="lang-btn" onclick="setLanguage('ta', this)">தமிழ்</button>
-      <button class="lang-btn active" onclick="setLanguage('en', this)">English</button>
-      <button class="lang-btn" onclick="setLanguage('hi', this)">हिन्दी</button>
+      <button class="btn-lang" onclick="setLanguage('ta', this)">தமிழ்</button>
+      <button class="btn-lang active" onclick="setLanguage('en', this)">English</button>
+      <button class="btn-lang" onclick="setLanguage('hi', this)">हिन्दी</button>
       <button id="logoutBtn" class="btn-logout hidden" onclick="logout()">Logout</button>
     </div>
   </header>
 
-  <!-- AUTHENTICATION VIEW (LOGIN / REGISTER / FORGOT PASSWORD OTP) -->
-  <div id="authSection" class="container auth-wrapper">
-    <div class="card">
-      <div class="tabs">
-        <button id="loginTabBtn" class="tab-btn active" onclick="switchAuthTab('login')">Login</button>
-        <button id="registerTabBtn" class="tab-btn" onclick="switchAuthTab('register')">Register</button>
+  <!-- LOGIN / REGISTER (ONLY BUYER & DELIVERY PERSON CAN REGISTER) -->
+  <div id="authSection" class="main-wrap auth-box">
+    <div class="panel">
+      <div class="auth-tabs">
+        <button id="tabLogin" class="auth-tab active" onclick="switchAuthTab('login')">Login</button>
+        <button id="tabRegister" class="auth-tab" onclick="switchAuthTab('register')">Register</button>
       </div>
 
       <!-- Login Form -->
       <form id="loginForm" onsubmit="handleLogin(event)">
-        <div class="form-group">
+        <div class="field">
           <label>Email Address *</label>
-          <input type="email" id="loginEmail" required placeholder="Enter your registered email" />
+          <input type="email" id="loginEmail" required placeholder="Enter registered email" />
         </div>
-        <div class="form-group">
+        <div class="field">
           <label>Password *</label>
           <input type="password" id="loginPassword" required placeholder="Enter password" />
         </div>
-        <button type="submit" class="btn-primary">Login to AgriVoice</button>
+        <button type="submit" class="btn-submit">Login</button>
         <div style="margin-top:12px;text-align:right;">
-          <button type="button" class="link-btn" onclick="switchAuthTab('forgot')">
+          <button type="button" class="btn-link" onclick="switchAuthTab('forgot')">
             Forgot Password? (Verify via Email OTP)
           </button>
         </div>
       </form>
 
-      <!-- Register Form -->
+      <!-- Register Form (Strictly Buyer & Delivery Person Only) -->
       <form id="registerForm" class="hidden" onsubmit="handleRegister(event)">
-        <div class="form-group">
+        <div class="field">
           <label>Full Name *</label>
-          <input type="text" id="regName" required placeholder="Your full name" />
+          <input type="text" id="regName" required placeholder="Enter your full name" />
         </div>
-        <div class="form-group">
+        <div class="field">
           <label>Email Address *</label>
-          <input type="email" id="regEmail" required placeholder="you@gmail.com" />
+          <input type="email" id="regEmail" required placeholder="Enter your email" />
         </div>
-        <div class="form-group">
+        <div class="field">
           <label>Phone Number *</label>
-          <input type="tel" id="regPhone" required placeholder="10-digit mobile number" />
+          <input type="tel" id="regPhone" required placeholder="Enter mobile number" />
         </div>
-        <div class="form-group">
-          <label>Select Role *</label>
+        <div class="field">
+          <label>Register As *</label>
           <select id="regRole">
-            <option value="BUYER">BUYER (Order Fresh Crops)</option>
-            <option value="FARMER">FARMER (Sell Crops &amp; Monitor IoT)</option>
-            <option value="DELIVERY">DELIVERY (Deliver Orders &amp; Earn)</option>
-            <option value="ADMIN">ADMIN (Platform Oversight)</option>
+            <option value="BUYER">Buyer</option>
+            <option value="DELIVERY">Delivery Person</option>
           </select>
         </div>
-        <div class="form-group">
-          <label>Address</label>
-          <input type="text" id="regAddress" placeholder="Village / Town / City" />
+        <div class="field">
+          <label>Address *</label>
+          <input type="text" id="regAddress" required placeholder="Enter delivery / home address" />
         </div>
-        <div class="form-group">
+        <div class="field">
           <label>Password *</label>
           <input type="password" id="regPassword" required placeholder="Create password" />
         </div>
-        <button type="submit" class="btn-primary">Create Account</button>
+        <button type="submit" class="btn-submit">Create Account</button>
       </form>
 
       <!-- Forgot Password OTP Form -->
       <div id="forgotForm" class="hidden">
-        <div class="form-group">
+        <div class="field">
           <label>Registered Email Address *</label>
-          <input type="email" id="forgotEmail" placeholder="Enter your registered email" />
+          <input type="email" id="forgotEmail" placeholder="Enter registered email" />
         </div>
-        <button type="button" class="btn-primary" style="background:#f59e0b;color:#1f1300;" onclick="sendResetOtp()">
+        <button type="button" class="btn-submit" style="background:#f59e0b;color:#1f1300;" onclick="sendResetOtp()">
           Send 6-Digit OTP to Email
         </button>
 
-        <div id="otpVerifyBox" class="hidden" style="margin-top:14px;border-top:1px solid #1a5238;padding-top:14px;">
-          <div class="form-group">
+        <div id="otpSection" class="hidden" style="margin-top:14px;border-top:1px solid #164430;padding-top:14px;">
+          <div class="field">
             <label>Enter 6-Digit OTP from Email *</label>
-            <input type="text" id="resetOtpInput" maxlength="6" placeholder="123456" />
+            <input type="text" id="otpCodeInput" maxlength="6" placeholder="123456" />
           </div>
-          <div class="form-group">
+          <div class="field">
             <label>New Password *</label>
-            <input type="password" id="resetNewPassword" placeholder="Enter new password" />
+            <input type="password" id="newPasswordInput" placeholder="Enter new password" />
           </div>
-          <button type="button" class="btn-primary" onclick="verifyResetOtp()">
+          <button type="button" class="btn-submit" onclick="verifyResetOtp()">
             Verify OTP &amp; Update Password
           </button>
         </div>
 
         <div style="margin-top:12px;">
-          <button type="button" class="link-btn" onclick="switchAuthTab('login')">← Back to Login</button>
+          <button type="button" class="btn-link" onclick="switchAuthTab('login')">← Back to Login</button>
         </div>
       </div>
     </div>
   </div>
 
-  <!-- MAIN LOGGED-IN APPLICATION DASHBOARD -->
-  <div id="dashboardSection" class="container hidden">
+  <!-- MAIN APPLICATION VIEW -->
+  <div id="dashboardSection" class="main-wrap hidden">
 
-    <!-- 1. VOICE CONTROL BAR -->
-    <div class="card" style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;">
-      <p style="font-size:0.92rem;color:#d1fae5;" data-i18n="voiceHint">
+    <!-- 1. VOICE ASSISTANT BAR -->
+    <div class="panel voice-bar">
+      <p style="font-size:0.92rem;color:#ecfdf5;" data-i18n="voiceHint">
         Press "Start Voice" to speak in Tamil, English, or Hindi (e.g., "Check farm status", "Show orders", "Logout")
       </p>
-      <div style="display:flex;gap:10px;flex-wrap:wrap;">
-        <button id="voiceBtn" style="background:var(--amber);color:#1f1300;padding:9px 15px;" onclick="startVoiceRecognition()">
+      <div class="voice-btns">
+        <button class="btn-voice" onclick="startVoiceRecognition()">
           🎙️ <span data-i18n="startVoice">Start Voice</span>
         </button>
-        <button style="background:#1e3a5f;color:#dbeafe;padding:9px 15px;" onclick="speakFarmStatus()">
+        <button class="btn-speak" onclick="speakFarmStatus()">
           🔊 <span data-i18n="speakStatus">Speak Farm Status</span>
         </button>
       </div>
     </div>
 
-    <!-- 2. USER PROFILE & LIVE ESP32 IOT TELEMETRY -->
-    <div class="card">
-      <div class="card-header">
-        <div>
-          <h2 id="welcomeTitle" style="font-size:1.3rem;">Welcome</h2>
-          <p id="userMetaText" style="font-size:0.88rem;color:#a7f3d0;margin-top:4px;"></p>
-        </div>
-        <button class="btn-refresh" onclick="loadTelemetry()">🔄 Refresh IoT</button>
+    <!-- 2. WELCOME USER & SYSTEM ONLINE / IOT TELEMETRY -->
+    <div class="panel">
+      <h2 id="welcomeHeading" style="font-size:1.3rem;">Welcome</h2>
+      <p id="userDetailsLine" style="font-size:0.9rem;color:#d1fae5;margin-top:5px;"></p>
+
+      <div class="online-pill">
+        <span>🟢 <strong data-i18n="systemOnline">System Online</strong></span>
+        <span id="telemetryTime" style="font-size:0.8rem;color:#a7f3d0;"></span>
       </div>
 
-      <div class="status-banner">
-        <span>🟢 <strong data-i18n="systemOnline">System Online</strong> — ESP32 Smart Farm Telemetry Connected</span>
-        <span id="iotUpdatedAt" style="font-size:0.8rem;"></span>
-      </div>
-
-      <div class="iot-grid" id="iotGrid">
-        <div class="iot-tile"><span>🌡️ Temperature</span><strong id="iotTemp">29.2 °C</strong></div>
-        <div class="iot-tile"><span>💧 Humidity</span><strong id="iotHum">64 %</strong></div>
-        <div class="iot-tile"><span>🌱 Soil Moisture</span><strong id="iotSoil">52 %</strong></div>
-        <div class="iot-tile"><span>🧪 Soil pH</span><strong id="iotPh">6.7</strong></div>
-        <div class="iot-tile"><span>🚿 Water Pump</span><strong id="iotPump">AUTO</strong></div>
+      <div class="telemetry-strip">
+        <div class="telemetry-item"><small>Temperature</small><strong id="valTemp">29.2 °C</strong></div>
+        <div class="telemetry-item"><small>Humidity</small><strong id="valHum">64 %</strong></div>
+        <div class="telemetry-item"><small>Soil Moisture</small><strong id="valSoil">52 %</strong></div>
+        <div class="telemetry-item"><small>Soil pH</small><strong id="valPh">6.7</strong></div>
+        <div class="telemetry-item"><small>Pump Status</small><strong id="valPump">AUTO</strong></div>
       </div>
     </div>
 
-    <!-- 3. DELIVERY PARTNER ATOMIC LOCK DISPATCH PANEL (VISIBLE TO DELIVERY & ADMIN) -->
-    <div id="deliveryDispatchCard" class="card hidden">
-      <div class="card-header">
+    <!-- 3. LIVE DELIVERY DISPATCH & ATOMIC ORDER LOCK (DELIVERY PERSON & ADMIN) -->
+    <div id="deliveryPanel" class="panel hidden">
+      <div class="panel-header">
         <div>
-          <div class="card-title">🚚 <span data-i18n="liveDispatch">Live Delivery Dispatch &amp; Atomic Order Lock</span></div>
+          <div class="panel-title">🚚 <span data-i18n="liveDispatch">Live Delivery Dispatch &amp; Atomic Order Lock</span></div>
           <p style="font-size:0.84rem;color:#a7f3d0;margin-top:4px;">
-            Click <strong>Claim Order</strong> to exclusively lock a delivery. Once claimed, Farmer &amp; Buyer contact numbers unlock automatically.
+            Click Claim Order to exclusively lock a delivery. Once claimed, Farmer &amp; Buyer contact numbers unlock automatically.
           </p>
         </div>
         <button class="btn-refresh" onclick="loadOrders()">🔄 Refresh Orders</button>
       </div>
-      <div id="deliveryOrdersList" class="orders-grid"></div>
+      <div id="deliveryOrdersGrid" class="orders-grid"></div>
     </div>
 
-    <!-- 4. ORDER TRACKING & DELIVERY STATUS (VISIBLE TO ALL ROLES: BUYER / FARMER / DELIVERY / ADMIN) -->
-    <div class="card">
-      <div class="card-header">
-        <div class="card-title">📦 <span data-i18n="orderTracking">Order Tracking &amp; Delivery Status</span></div>
+    <!-- 4. ORDER TRACKING & DELIVERY STATUS (BUYER, FARMER, DELIVERY & ADMIN) -->
+    <div class="panel">
+      <div class="panel-header">
+        <div class="panel-title">📦 <span data-i18n="orderTracking">Order Tracking &amp; Delivery Status</span></div>
         <button class="btn-refresh" onclick="loadOrders()">🔄 Refresh</button>
       </div>
-      <div id="ordersList" class="orders-grid">
-        <p style="color:var(--text-muted);font-size:0.9rem;">Loading orders...</p>
+      <div id="ordersGrid" class="orders-grid">
+        <p style="color:var(--text-muted);font-size:0.9rem;">No orders found for your account yet.</p>
       </div>
     </div>
 
-    <!-- 5. FARMER CROP INVENTORY MANAGER (VISIBLE TO FARMER & ADMIN) -->
-    <div id="farmerPanelCard" class="card hidden">
-      <div class="card-header">
-        <div class="card-title">🌾 Add Fresh Produce to Marketplace</div>
+    <!-- 5. FARMER CROP LISTING FORM (ONLY VISIBLE WHEN LOGGED IN AS FARMER OR ADMIN) -->
+    <div id="farmerAddCropPanel" class="panel hidden">
+      <div class="panel-header">
+        <div class="panel-title">🌾 Add Produce to Marketplace</div>
       </div>
-      <form onsubmit="handleAddProduct(event)" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px;">
-        <input type="text" id="prodName" required placeholder="Crop Name (e.g. Rice, Tomato)" />
-        <input type="number" id="prodPrice" required min="1" step="0.5" placeholder="Price ₹ per kg" />
-        <input type="number" id="prodQty" required min="1" value="50" placeholder="Available Qty (kg)" />
-        <input type="url" id="prodImg" placeholder="Image URL (optional)" />
-        <button type="submit" class="btn-primary" style="margin-top:0;">+ List Crop</button>
+      <form onsubmit="handleAddCrop(event)" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;">
+        <input type="text" id="cropName" required placeholder="Crop Name (e.g. Rice)" />
+        <input type="number" id="cropPrice" required min="1" step="0.5" placeholder="Price ₹ / kg" />
+        <input type="number" id="cropQty" required min="1" value="50" placeholder="Quantity (kg)" />
+        <input type="url" id="cropImg" placeholder="Image URL (optional)" />
+        <button type="submit" class="btn-submit" style="margin-top:0;">+ Add Crop</button>
       </form>
     </div>
 
-    <!-- 6. DIRECT FROM FARM MARKETPLACE (COD) -->
-    <div class="card">
-      <div class="card-header">
+    <!-- 6. DIRECT FROM FARM — MARKETPLACE (CASH ON DELIVERY) -->
+    <div class="panel">
+      <div class="panel-header">
         <div>
-          <div class="card-title">🛒 <span data-i18n="marketplaceTitle">Direct From Farm — Marketplace (Cash on Delivery)</span></div>
+          <div class="panel-title">🛒 <span data-i18n="marketplaceTitle">Direct From Farm — Marketplace (Cash on Delivery)</span></div>
           <p style="font-size:0.84rem;color:#a7f3d0;margin-top:4px;">
             Buy fresh produce directly from verified AgriVoice farmers with real-time delivery tracking.
           </p>
         </div>
-        <button class="btn-refresh" onclick="loadProducts()">🔄 Refresh Crops</button>
       </div>
-      <div id="productsGrid" class="products-grid"></div>
-    </div>
-
-    <!-- 7. ADMIN REGISTERED USERS OVERVIEW (VISIBLE TO ADMIN) -->
-    <div id="adminUsersCard" class="card hidden">
-      <div class="card-header">
-        <div class="card-title">🛡️ Admin Control — All Registered Users (Buyers, Farmers, Delivery)</div>
-        <button class="btn-refresh" onclick="loadAdminUsers()">🔄 Refresh Users</button>
-      </div>
-      <div style="overflow-x:auto;">
-        <table>
-          <thead>
-            <tr>
-              <th>Name</th>
-              <th>Role</th>
-              <th>Email</th>
-              <th>Phone</th>
-              <th>Address</th>
-            </tr>
-          </thead>
-          <tbody id="adminUsersBody"></tbody>
-        </table>
-      </div>
+      <div id="cropsGrid" class="crops-grid"></div>
     </div>
 
   </div>
 
-  <!-- SLIDE-OUT SHOPPING CART DRAWER -->
-  <div id="cartDrawer" class="cart-drawer">
+  <!-- YOUR FARM BASKET DRAWER -->
+  <div id="cartDrawer" class="basket-drawer">
     <div>
       <div style="display:flex;justify-content:space-between;align-items:center;">
         <h3>🛒 Your Farm Basket</h3>
         <button style="background:#ef4444;color:#fff;padding:5px 10px;" onclick="toggleCart(false)">✕</button>
       </div>
-      <div id="cartItemsList" class="cart-items-list"></div>
+      <div id="basketList" class="basket-list"></div>
     </div>
 
     <div>
-      <div class="form-group">
+      <div class="field">
         <label>Delivery / Home Address *</label>
-        <input type="text" id="checkoutAddress" placeholder="Enter full delivery address" />
+        <input type="text" id="deliveryAddressInput" placeholder="Enter full delivery address" />
       </div>
       <p style="font-size:1.05rem;font-weight:700;color:#34d399;margin-bottom:10px;">
-        Total: ₹<span id="cartTotal">0.00</span>
+        Total: ₹<span id="basketTotal">0.00</span>
       </p>
-      <button class="btn-primary" onclick="placeOrder()">Place Order (COD)</button>
+      <button class="btn-submit" onclick="placeOrder()">Place Order (COD)</button>
     </div>
   </div>
 
   <script>
-    // ============================================================
-    // 1. GLOBAL STATE & DEFAULT CATALOG
-    // ============================================================
     let currentUser = JSON.parse(localStorage.getItem('agrivoice_user') || 'null');
     let authToken = localStorage.getItem('agrivoice_token') || '';
     let cart = JSON.parse(localStorage.getItem('agrivoice_cart') || '[]');
-    let productsCache = [];
-    let ordersCache = [];
-    let latestTelemetry = { temperature: 29.2, humidity: 64, soil_moisture: 52, ph: 6.7, pump_status: 'AUTO' };
-    let currentLang = 'en';
-    let autoRefreshTimer = null;
+    let productsList = [];
+    let ordersList = [];
+    let latestIot = { temperature: 29.2, humidity: 64, soil_moisture: 52, ph: 6.7, pump_status: 'AUTO' };
+    let activeLang = 'en';
+    let pollInterval = null;
 
-    const FALLBACK_PRODUCTS = [
+    const DEFAULT_CROPS = [
       {
-        id: 'default-ragi',
+        id: 'crop-ragi',
         name: 'ragi',
         price: 30,
         unit: 'kg',
@@ -755,7 +731,7 @@
         image_url: 'https://images.unsplash.com/photo-1586201375761-83865001e31c?auto=format&fit=crop&w=600&q=80'
       },
       {
-        id: 'default-rice',
+        id: 'crop-rice',
         name: 'rice',
         price: 50,
         unit: 'kg',
@@ -764,7 +740,7 @@
         image_url: 'https://images.unsplash.com/photo-1536304993881-ff6e9eefa2a6?auto=format&fit=crop&w=600&q=80'
       },
       {
-        id: 'default-tomatoes',
+        id: 'crop-tomatoes',
         name: 'tomatoes',
         price: 15,
         unit: 'kg',
@@ -774,7 +750,7 @@
       }
     ];
 
-    const I18N = {
+    const TRANSLATIONS = {
       en: {
         cart: 'Cart',
         voiceHint: 'Press "Start Voice" to speak in Tamil, English, or Hindi (e.g., "Check farm status", "Show orders", "Logout")',
@@ -808,20 +784,17 @@
     };
 
     function setLanguage(lang, btn) {
-      currentLang = lang;
-      document.querySelectorAll('.lang-btn').forEach((b) => b.classList.remove('active'));
+      activeLang = lang;
+      document.querySelectorAll('.btn-lang').forEach((b) => b.classList.remove('active'));
       if (btn) btn.classList.add('active');
-      const dict = I18N[lang] || I18N.en;
+      const dict = TRANSLATIONS[lang] || TRANSLATIONS.en;
       document.querySelectorAll('[data-i18n]').forEach((el) => {
         const key = el.getAttribute('data-i18n');
         if (dict[key]) el.textContent = dict[key];
       });
     }
 
-    // ============================================================
-    // 2. API HELPER
-    // ============================================================
-    async function apiFetch(url, options = {}) {
+    async function apiRequest(url, options = {}) {
       const headers = {
         'Content-Type': 'application/json',
         ...(authToken ? { Authorization: `Bearer ${authToken}` } : {}),
@@ -829,21 +802,17 @@
       };
       const res = await fetch(url, { ...options, headers });
       const data = await res.json().catch(() => ({}));
-      if (!res.ok) {
-        throw new Error(data.error || `Request failed (${res.status})`);
-      }
+      if (!res.ok) throw new Error(data.error || `Request failed (${res.status})`);
       return data;
     }
 
-    // ============================================================
-    // 3. AUTHENTICATION & OTP RESET
-    // ============================================================
+    // Auth Handlers
     function switchAuthTab(tab) {
       document.getElementById('loginForm').classList.toggle('hidden', tab !== 'login');
       document.getElementById('registerForm').classList.toggle('hidden', tab !== 'register');
       document.getElementById('forgotForm').classList.toggle('hidden', tab !== 'forgot');
-      document.getElementById('loginTabBtn').classList.toggle('active', tab === 'login');
-      document.getElementById('registerTabBtn').classList.toggle('active', tab === 'register');
+      document.getElementById('tabLogin').classList.toggle('active', tab === 'login');
+      document.getElementById('tabRegister').classList.toggle('active', tab === 'register');
     }
 
     async function handleLogin(e) {
@@ -851,7 +820,7 @@
       try {
         const email = document.getElementById('loginEmail').value.trim();
         const password = document.getElementById('loginPassword').value;
-        const data = await apiFetch('/api/login', {
+        const data = await apiRequest('/api/login', {
           method: 'POST',
           body: JSON.stringify({ email, password })
         });
@@ -864,15 +833,19 @@
     async function handleRegister(e) {
       e.preventDefault();
       try {
+        const role = document.getElementById('regRole').value;
+        if (role !== 'BUYER' && role !== 'DELIVERY') {
+          return alert('Only Buyer and Delivery Person accounts can be registered.');
+        }
         const payload = {
           name: document.getElementById('regName').value.trim(),
           email: document.getElementById('regEmail').value.trim(),
           phone: document.getElementById('regPhone').value.trim(),
-          role: document.getElementById('regRole').value,
+          role,
           address: document.getElementById('regAddress').value.trim(),
           password: document.getElementById('regPassword').value
         };
-        const data = await apiFetch('/api/register', {
+        const data = await apiRequest('/api/register', {
           method: 'POST',
           body: JSON.stringify(payload)
         });
@@ -886,12 +859,12 @@
       try {
         const email = document.getElementById('forgotEmail').value.trim();
         if (!email) return alert('Please enter your registered email address.');
-        const data = await apiFetch('/api/forgot-password', {
+        const data = await apiRequest('/api/forgot-password', {
           method: 'POST',
           body: JSON.stringify({ email })
         });
         alert(data.message || 'OTP sent to your email!');
-        document.getElementById('otpVerifyBox').classList.remove('hidden');
+        document.getElementById('otpSection').classList.remove('hidden');
       } catch (err) {
         alert(err.message);
       }
@@ -900,9 +873,9 @@
     async function verifyResetOtp() {
       try {
         const email = document.getElementById('forgotEmail').value.trim();
-        const otp = document.getElementById('resetOtpInput').value.trim();
-        const newPassword = document.getElementById('resetNewPassword').value;
-        const data = await apiFetch('/api/reset-password', {
+        const otp = document.getElementById('otpCodeInput').value.trim();
+        const newPassword = document.getElementById('newPasswordInput').value;
+        const data = await apiRequest('/api/reset-password', {
           method: 'POST',
           body: JSON.stringify({ email, otp, newPassword })
         });
@@ -918,7 +891,7 @@
       authToken = token || '';
       localStorage.setItem('agrivoice_user', JSON.stringify(user));
       localStorage.setItem('agrivoice_token', authToken);
-      initApp();
+      renderApp();
     }
 
     function logout() {
@@ -926,59 +899,51 @@
       authToken = '';
       localStorage.removeItem('agrivoice_user');
       localStorage.removeItem('agrivoice_token');
-      if (autoRefreshTimer) clearInterval(autoRefreshTimer);
-      initApp();
+      if (pollInterval) clearInterval(pollInterval);
+      renderApp();
     }
 
-    // ============================================================
-    // 4. INITIALIZE ROLE-BASED DASHBOARD
-    // ============================================================
-    function initApp() {
-      const isLoggedIn = Boolean(currentUser && currentUser.email);
-      document.getElementById('authSection').classList.toggle('hidden', isLoggedIn);
-      document.getElementById('dashboardSection').classList.toggle('hidden', !isLoggedIn);
-      document.getElementById('logoutBtn').classList.toggle('hidden', !isLoggedIn);
-      document.getElementById('cartToggleBtn').classList.toggle('hidden', !isLoggedIn);
+    // Initialize Role View
+    function renderApp() {
+      const loggedIn = Boolean(currentUser && currentUser.email);
+      document.getElementById('authSection').classList.toggle('hidden', loggedIn);
+      document.getElementById('dashboardSection').classList.toggle('hidden', !loggedIn);
+      document.getElementById('logoutBtn').classList.toggle('hidden', !loggedIn);
+      document.getElementById('cartOpenBtn').classList.toggle('hidden', !loggedIn);
 
-      if (!isLoggedIn) return;
+      if (!loggedIn) return;
 
       const role = String(currentUser.role || 'BUYER').toUpperCase();
-      document.getElementById('welcomeTitle').textContent = `Welcome, ${currentUser.name || 'User'}`;
-      document.getElementById('userMetaText').textContent =
+      document.getElementById('welcomeHeading').textContent = `Welcome, ${currentUser.name || 'User'}`;
+      document.getElementById('userDetailsLine').textContent =
         `Role: ${role} | Email: ${currentUser.email} | Phone: ${currentUser.phone || 'N/A'}`;
 
-      if (currentUser.address && !document.getElementById('checkoutAddress').value) {
-        document.getElementById('checkoutAddress').value = currentUser.address;
+      if (currentUser.address && !document.getElementById('deliveryAddressInput').value) {
+        document.getElementById('deliveryAddressInput').value = currentUser.address;
       }
 
-      // Show role-specific panels
-      document.getElementById('deliveryDispatchCard').classList.toggle(
+      document.getElementById('deliveryPanel').classList.toggle(
         'hidden',
         role !== 'DELIVERY' && role !== 'ADMIN'
       );
-      document.getElementById('farmerPanelCard').classList.toggle(
+      document.getElementById('farmerAddCropPanel').classList.toggle(
         'hidden',
         role !== 'FARMER' && role !== 'ADMIN'
       );
-      document.getElementById('adminUsersCard').classList.toggle('hidden', role !== 'ADMIN');
 
-      renderCart();
+      updateBasketUI();
       loadTelemetry();
       loadProducts();
       loadOrders();
-      if (role === 'ADMIN') loadAdminUsers();
 
-      // Real-time background polling every 15s so Buyer, Farmer, Delivery & Admin stay synced
-      if (autoRefreshTimer) clearInterval(autoRefreshTimer);
-      autoRefreshTimer = setInterval(() => {
+      if (pollInterval) clearInterval(pollInterval);
+      pollInterval = setInterval(() => {
         loadOrders();
         loadTelemetry();
       }, 15000);
     }
 
-    // ============================================================
-    // 5. LOAD & RENDER ORDERS FOR BUYER, FARMER, DELIVERY & ADMIN
-    // ============================================================
+    // Cross-Role Orders Loader (Buyer, Farmer, Delivery & Admin)
     async function loadOrders() {
       if (!currentUser) return;
       const role = String(currentUser.role || 'BUYER').toUpperCase();
@@ -986,81 +951,80 @@
       const email = encodeURIComponent(currentUser.email || '');
 
       try {
-        const data = await apiFetch(`/api/orders?role=${role}&userId=${userId}&email=${email}`);
-        ordersCache = Array.isArray(data.orders) ? data.orders : [];
-        renderOrders(ordersCache, role);
+        const data = await apiRequest(`/api/orders?role=${role}&userId=${userId}&email=${email}`);
+        ordersList = Array.isArray(data) ? data : Array.isArray(data.orders) ? data.orders : [];
+        renderOrdersUI(ordersList, role);
       } catch (err) {
-        console.error('Failed to load orders:', err);
-        document.getElementById('ordersList').innerHTML =
-          `<p style="color:#fca5a5;">Error loading orders: ${err.message}</p>`;
+        document.getElementById('ordersGrid').innerHTML =
+          `<p style="color:#fca5a5;">Unable to load orders: ${err.message}</p>`;
       }
     }
 
-    function formatOrderItems(order) {
-      const items = Array.isArray(order.order_items) && order.order_items.length > 0
-        ? order.order_items
-        : Array.isArray(order.items)
-        ? order.items
-        : [];
-      if (items.length === 0) return 'Fresh Farm Produce';
-      return items
-        .map((it) => `${it.product_name || it.name || 'Item'} × ${it.quantity || 1} kg (₹${it.price || 0})`)
+    function summarizeItems(order) {
+      const list =
+        Array.isArray(order.order_items) && order.order_items.length > 0
+          ? order.order_items
+          : Array.isArray(order.items)
+          ? order.items
+          : [];
+      if (list.length === 0) return 'Fresh Farm Produce';
+      return list
+        .map((it) => `${it.product_name || it.name || 'Produce'} × ${it.quantity || 1} kg (₹${it.price || 0})`)
         .join(', ');
     }
 
-    function getStatusBadgeClass(status) {
+    function statusClass(status) {
       const s = String(status || '').toLowerCase();
-      if (s.includes('deliver') && !s.includes('out')) return 'badge-delivered';
-      if (s.includes('claim') || s.includes('out') || s.includes('transit')) return 'badge-transit';
-      return 'badge-pending';
+      if (s.includes('deliver') && !s.includes('out')) return 'tag-delivered';
+      if (s.includes('claim') || s.includes('out')) return 'tag-claimed';
+      return 'tag-pending';
     }
 
-    function renderOrders(orders, role) {
-      const mainContainer = document.getElementById('ordersList');
-      const dispatchContainer = document.getElementById('deliveryOrdersList');
+    function renderOrdersUI(orders, role) {
+      const ordersGrid = document.getElementById('ordersGrid');
+      const deliveryGrid = document.getElementById('deliveryOrdersGrid');
 
       if (!orders || orders.length === 0) {
-        mainContainer.innerHTML =
+        ordersGrid.innerHTML =
           `<p style="color:var(--text-muted);font-size:0.9rem;">No orders found for your account yet.</p>`;
-        if (dispatchContainer) {
-          dispatchContainer.innerHTML =
-            `<p style="color:var(--text-muted);font-size:0.9rem;">No open delivery orders waiting right now.</p>`;
+        if (deliveryGrid) {
+          deliveryGrid.innerHTML =
+            `<p style="color:var(--text-muted);font-size:0.9rem;">No open delivery orders right now.</p>`;
         }
         return;
       }
 
-      // Render Dispatch Cards for Delivery Partner / Admin
       if (role === 'DELIVERY' || role === 'ADMIN') {
-        dispatchContainer.innerHTML = orders
+        deliveryGrid.innerHTML = orders
           .map((o) => {
-            const isClaimed = Boolean(o.delivery_person_id || o.claimed_by);
-            const statusText = o.status || o.delivery_status || 'Pending';
+            const claimed = Boolean(o.delivery_person_id || o.claimed_by);
+            const st = o.status || o.delivery_status || 'Pending';
             return `
-              <div class="order-card">
-                <div class="order-top">
+              <div class="order-box">
+                <div class="order-head">
                   <strong>#${o.order_code || String(o.id).slice(0, 8)}</strong>
-                  <span class="badge ${getStatusBadgeClass(statusText)}">${statusText}</span>
+                  <span class="status-tag ${statusClass(st)}">${st}</span>
                 </div>
-                <div class="order-items-box">📦 ${formatOrderItems(o)}</div>
-                <div class="order-meta">
-                  <div><strong>Total (COD):</strong> ₹${Number(o.total_amount || 0).toFixed(2)}</div>
-                  <div><strong>Drop Address:</strong> ${o.address || o.delivery_address || 'N/A'}</div>
-                  <div><strong>Buyer:</strong> ${o.buyer_name || 'Buyer'} ${
-                    isClaimed || role === 'ADMIN' ? `— 📞 ${o.buyer_phone || o.buyer_email || 'N/A'}` : '(Claim to unlock phone)'
+                <div class="items-pill">📦 ${summarizeItems(o)}</div>
+                <div class="order-details">
+                  <div><strong>COD Amount:</strong> ₹${Number(o.total_amount || 0).toFixed(2)}</div>
+                  <div><strong>Delivery Address:</strong> ${o.address || o.delivery_address || 'N/A'}</div>
+                  <div><strong>Buyer:</strong> ${o.buyer_name || 'Buyer'} — 📞 ${
+                    claimed || role === 'ADMIN' ? o.buyer_phone || o.buyer_email || 'N/A' : 'Claim order to unlock'
                   }</div>
-                  <div><strong>Farmer:</strong> ${o.farmer_name || 'Farmer'} ${
-                    isClaimed || role === 'ADMIN' ? `— 📞 ${o.farmer_phone || 'N/A'}` : '(Claim to unlock phone)'
+                  <div><strong>Farmer:</strong> ${o.farmer_name || 'Farmer'} — 📞 ${
+                    claimed || role === 'ADMIN' ? o.farmer_phone || 'N/A' : 'Claim order to unlock'
                   }</div>
                 </div>
-                <div class="order-actions">
+                <div class="order-btns">
                   ${
-                    !isClaimed
-                      ? `<button class="btn-claim" onclick="claimOrder('${o.id}')">🔒 Claim Order (Atomic Lock)</button>`
+                    !claimed
+                      ? `<button class="btn-claim" onclick="claimOrder('${o.id}')">🔒 Claim Order</button>`
                       : `<span style="font-size:0.8rem;color:#6ee7b7;">✅ Claimed by ${o.delivery_person_name || 'Partner'}</span>`
                   }
                   ${
-                    statusText !== 'Delivered'
-                      ? `<button class="btn-deliver" onclick="updateOrderStatus('${o.id}', 'Delivered')">✅ Mark Delivered</button>`
+                    st !== 'Delivered'
+                      ? `<button class="btn-done" onclick="updateOrderStatus('${o.id}', 'Delivered')">✅ Mark Delivered</button>`
                       : ''
                   }
                 </div>
@@ -1070,35 +1034,31 @@
           .join('');
       }
 
-      // Render Unified Order Tracking Cards for Buyer, Farmer, Delivery & Admin
-      mainContainer.innerHTML = orders
+      ordersGrid.innerHTML = orders
         .map((o) => {
-          const statusText = o.status || o.delivery_status || 'Pending';
-          const partnerInfo = o.delivery_person_name
+          const st = o.status || o.delivery_status || 'Pending';
+          const partnerText = o.delivery_person_name
             ? `${o.delivery_person_name} (${o.delivery_person_phone || 'Assigned'})`
-            : 'Awaiting Delivery Partner Claim';
+            : 'Awaiting Delivery Partner';
 
           return `
-            <div class="order-card">
-              <div class="order-top">
+            <div class="order-box">
+              <div class="order-head">
                 <strong>Order #${o.order_code || String(o.id).slice(0, 8)}</strong>
-                <span class="badge ${getStatusBadgeClass(statusText)}">${statusText}</span>
+                <span class="status-tag ${statusClass(st)}">${st}</span>
               </div>
-              <div class="order-items-box">🌾 ${formatOrderItems(o)}</div>
-              <div class="order-meta">
-                <div><strong>Amount:</strong> ₹${Number(o.total_amount || 0).toFixed(2)} (${o.payment_method || 'COD'})</div>
+              <div class="items-pill">🌾 ${summarizeItems(o)}</div>
+              <div class="order-details">
+                <div><strong>Total:</strong> ₹${Number(o.total_amount || 0).toFixed(2)} (${o.payment_method || 'COD'})</div>
                 <div><strong>Buyer:</strong> ${o.buyer_name || 'Buyer'} (${o.buyer_phone || o.buyer_email || 'N/A'})</div>
                 <div><strong>Farmer:</strong> ${o.farmer_name || 'Verified Farmer'} (${o.farmer_phone || 'N/A'})</div>
-                <div><strong>Delivery Partner:</strong> ${partnerInfo}</div>
-                <div><strong>Delivery Address:</strong> ${o.address || o.delivery_address || 'N/A'}</div>
-                <div style="font-size:0.76rem;color:#9ca3af;margin-top:4px;">
-                  Placed: ${o.created_at ? new Date(o.created_at).toLocaleString() : 'Just now'}
-                </div>
+                <div><strong>Delivery Person:</strong> ${partnerText}</div>
+                <div><strong>Address:</strong> ${o.address || o.delivery_address || 'N/A'}</div>
               </div>
               ${
-                (role === 'FARMER' || role === 'ADMIN') && statusText === 'Pending'
-                  ? `<div class="order-actions">
-                       <button class="btn-deliver" onclick="updateOrderStatus('${o.id}', 'Packed & Ready')">📦 Mark Ready for Pickup</button>
+                (role === 'FARMER' || role === 'ADMIN') && st === 'Pending'
+                  ? `<div class="order-btns">
+                       <button class="btn-done" onclick="updateOrderStatus('${o.id}', 'Ready for Pickup')">📦 Ready for Pickup</button>
                      </div>`
                   : ''
               }
@@ -1110,7 +1070,7 @@
 
     async function claimOrder(orderId) {
       try {
-        await apiFetch(`/api/orders/${orderId}/claim`, {
+        await apiRequest(`/api/orders/${orderId}/claim`, {
           method: 'POST',
           body: JSON.stringify({
             delivery_person_id: currentUser.id,
@@ -1118,7 +1078,7 @@
             delivery_person_phone: currentUser.phone || ''
           })
         });
-        alert('Order claimed! Farmer & Buyer contact details are now unlocked.');
+        alert('Order claimed! Farmer & Buyer phone numbers are now visible.');
         loadOrders();
       } catch (err) {
         alert(err.message);
@@ -1127,7 +1087,7 @@
 
     async function updateOrderStatus(orderId, status) {
       try {
-        await apiFetch(`/api/orders/${orderId}/status`, {
+        await apiRequest(`/api/orders/${orderId}/status`, {
           method: 'PATCH',
           body: JSON.stringify({ status, delivery_status: status })
         });
@@ -1137,50 +1097,38 @@
       }
     }
 
-    // ============================================================
-    // 6. MARKETPLACE PRODUCTS & CART CHECKOUT
-    // ============================================================
+    // Marketplace & Basket
     async function loadProducts() {
       try {
-        const data = await apiFetch('/api/products');
-        const dbProducts = Array.isArray(data.products) ? data.products : [];
-        productsCache = dbProducts.length > 0 ? dbProducts : FALLBACK_PRODUCTS;
+        const data = await apiRequest('/api/products');
+        const rows = Array.isArray(data.products) ? data.products : [];
+        productsList = rows.length > 0 ? rows : DEFAULT_CROPS;
       } catch (_) {
-        productsCache = FALLBACK_PRODUCTS;
+        productsList = DEFAULT_CROPS;
       }
-      renderProducts();
+      renderCropsGrid();
     }
 
-    function renderProducts() {
-      const grid = document.getElementById('productsGrid');
-      const role = String(currentUser?.role || '').toUpperCase();
-
-      grid.innerHTML = productsCache
+    function renderCropsGrid() {
+      const grid = document.getElementById('cropsGrid');
+      grid.innerHTML = productsList
         .map((p, idx) => {
-          const fallbackImg = FALLBACK_PRODUCTS[idx % FALLBACK_PRODUCTS.length].image_url;
-          const img = p.image_url || fallbackImg;
+          const fallback = DEFAULT_CROPS[idx % DEFAULT_CROPS.length].image_url;
+          const img = p.image_url || fallback;
           return `
-            <div class="product-card">
-              <img src="${img}" alt="${p.name}" onerror="this.src='${fallbackImg}'" />
-              <div class="product-body">
+            <div class="crop-card">
+              <img src="${img}" alt="${p.name}" onerror="this.src='${fallback}'" />
+              <div class="crop-info">
                 <div>
                   <h4>${p.name}</h4>
-                  <p class="product-price">₹${p.price} / ${p.unit || 'kg'}</p>
+                  <p class="crop-price">₹${p.price} / ${p.unit || 'kg'}</p>
                   <p style="font-size:0.78rem;color:#9ca3af;margin-top:3px;">
-                    Farmer: ${p.farmer_name || 'Verified Farmer'} • Stock: ${p.quantity || 50} ${p.unit || 'kg'}
+                    Farmer: ${p.farmer_name || 'Verified Farmer'}
                   </p>
                 </div>
-                <div style="display:flex;gap:8px;">
-                  <button class="btn-primary" style="margin-top:0;" onclick="addToCart('${p.id}')">
-                    + Add to Basket
-                  </button>
-                  ${
-                    (role === 'ADMIN' || (role === 'FARMER' && String(p.farmer_id) === String(currentUser.id))) &&
-                    !String(p.id).startsWith('default-')
-                      ? `<button style="background:#ef4444;color:#fff;padding:8px 10px;" onclick="deleteProduct('${p.id}')">🗑️</button>`
-                      : ''
-                  }
-                </div>
+                <button class="btn-submit" style="margin-top:0;" onclick="addToBasket('${p.id}')">
+                  + Add to Basket
+                </button>
               </div>
             </div>
           `;
@@ -1188,34 +1136,23 @@
         .join('');
     }
 
-    async function handleAddProduct(e) {
+    async function handleAddCrop(e) {
       e.preventDefault();
       try {
-        const payload = {
-          name: document.getElementById('prodName').value.trim(),
-          price: Number(document.getElementById('prodPrice').value),
-          quantity: Number(document.getElementById('prodQty').value),
-          image_url: document.getElementById('prodImg').value.trim(),
-          farmer_id: currentUser.id,
-          farmer_name: currentUser.name,
-          farmer_phone: currentUser.phone || ''
-        };
-        await apiFetch('/api/products', {
+        await apiRequest('/api/products', {
           method: 'POST',
-          body: JSON.stringify(payload)
+          body: JSON.stringify({
+            name: document.getElementById('cropName').value.trim(),
+            price: Number(document.getElementById('cropPrice').value),
+            quantity: Number(document.getElementById('cropQty').value),
+            image_url: document.getElementById('cropImg').value.trim(),
+            farmer_id: currentUser.id,
+            farmer_name: currentUser.name,
+            farmer_phone: currentUser.phone || ''
+          })
         });
         e.target.reset();
-        alert('Crop listed on marketplace!');
-        loadProducts();
-      } catch (err) {
-        alert(err.message);
-      }
-    }
-
-    async function deleteProduct(productId) {
-      if (!confirm('Remove this crop from marketplace?')) return;
-      try {
-        await apiFetch(`/api/products/${productId}`, { method: 'DELETE' });
+        alert('Crop added to marketplace!');
         loadProducts();
       } catch (err) {
         alert(err.message);
@@ -1226,41 +1163,41 @@
       document.getElementById('cartDrawer').classList.toggle('open', open);
     }
 
-    function addToCart(productId) {
-      const prod = productsCache.find((p) => String(p.id) === String(productId));
-      if (!prod) return;
-      const existing = cart.find((c) => String(c.id) === String(productId));
-      if (existing) {
-        existing.quantity += 1;
+    function addToBasket(id) {
+      const item = productsList.find((p) => String(p.id) === String(id));
+      if (!item) return;
+      const found = cart.find((c) => String(c.id) === String(id));
+      if (found) {
+        found.quantity += 1;
       } else {
         cart.push({
-          id: prod.id,
-          name: prod.name,
-          price: Number(prod.price),
+          id: item.id,
+          name: item.name,
+          price: Number(item.price),
           quantity: 1,
-          farmer_id: prod.farmer_id || '',
-          farmer_name: prod.farmer_name || 'Verified Farmer',
-          farmer_phone: prod.farmer_phone || ''
+          farmer_id: item.farmer_id || '',
+          farmer_name: item.farmer_name || 'Verified Farmer',
+          farmer_phone: item.farmer_phone || ''
         });
       }
       localStorage.setItem('agrivoice_cart', JSON.stringify(cart));
-      renderCart();
+      updateBasketUI();
       toggleCart(true);
     }
 
-    function removeFromCart(productId) {
-      cart = cart.filter((c) => String(c.id) !== String(productId));
+    function removeFromBasket(id) {
+      cart = cart.filter((c) => String(c.id) !== String(id));
       localStorage.setItem('agrivoice_cart', JSON.stringify(cart));
-      renderCart();
+      updateBasketUI();
     }
 
-    function renderCart() {
-      const totalItems = cart.reduce((s, it) => s + it.quantity, 0);
-      const totalAmount = cart.reduce((s, it) => s + it.price * it.quantity, 0);
-      document.getElementById('cartCount').textContent = totalItems;
-      document.getElementById('cartTotal').textContent = totalAmount.toFixed(2);
+    function updateBasketUI() {
+      const count = cart.reduce((sum, it) => sum + it.quantity, 0);
+      const total = cart.reduce((sum, it) => sum + it.price * it.quantity, 0);
+      document.getElementById('cartCount').textContent = count;
+      document.getElementById('basketTotal').textContent = total.toFixed(2);
 
-      const list = document.getElementById('cartItemsList');
+      const list = document.getElementById('basketList');
       if (cart.length === 0) {
         list.innerHTML = `<p style="color:#9ca3af;font-size:0.9rem;">Your basket is empty.</p>`;
         return;
@@ -1268,15 +1205,15 @@
 
       list.innerHTML = cart
         .map(
-          (item) => `
-          <div class="cart-item">
+          (it) => `
+          <div class="basket-row">
             <div>
-              <strong style="text-transform:capitalize;">${item.name}</strong>
+              <strong style="text-transform:capitalize;">${it.name}</strong>
               <div style="font-size:0.82rem;color:#6ee7b7;">
-                ₹${item.price} × ${item.quantity} kg = ₹${(item.price * item.quantity).toFixed(0)}
+                ₹${it.price} × ${it.quantity} kg = ₹${(it.price * it.quantity).toFixed(0)}
               </div>
             </div>
-            <button style="background:#ef4444;color:#fff;padding:5px 9px;" onclick="removeFromCart('${item.id}')">✕</button>
+            <button style="background:#ef4444;color:#fff;padding:5px 9px;" onclick="removeFromBasket('${it.id}')">✕</button>
           </div>
         `
         )
@@ -1285,12 +1222,12 @@
 
     async function placeOrder() {
       if (cart.length === 0) return alert('Your basket is empty!');
-      const address = document.getElementById('checkoutAddress').value.trim();
-      if (!address) return alert('Please enter your full delivery address.');
+      const address = document.getElementById('deliveryAddressInput').value.trim();
+      if (!address) return alert('Please enter your delivery address.');
 
-      const totalAmount = cart.reduce((s, it) => s + it.price * it.quantity, 0);
+      const total = cart.reduce((sum, it) => sum + it.price * it.quantity, 0);
       try {
-        const data = await apiFetch('/api/orders', {
+        const res = await apiRequest('/api/orders', {
           method: 'POST',
           body: JSON.stringify({
             buyer_id: currentUser.id,
@@ -1299,143 +1236,94 @@
             buyer_phone: currentUser.phone || '',
             address,
             items: cart,
-            total_amount: totalAmount,
+            total_amount: total,
             payment_method: 'COD'
           })
         });
 
         cart = [];
         localStorage.removeItem('agrivoice_cart');
-        renderCart();
+        updateBasketUI();
         toggleCart(false);
-        alert(data.message || 'Order placed! Delivery partners have been notified in real time.');
+        alert(res.message || 'Order placed! Delivery partners have been notified in real time.');
         await loadOrders();
       } catch (err) {
         alert(err.message);
       }
     }
 
-    // ============================================================
-    // 7. TELEMETRY & ADMIN USERS
-    // ============================================================
+    // IoT Telemetry & Voice Controls
     async function loadTelemetry() {
       try {
-        const data = await apiFetch('/api/iot/latest');
+        const data = await apiRequest('/api/iot/latest');
         if (data.reading) {
-          latestTelemetry = data.reading;
-          document.getElementById('iotTemp').textContent = `${data.reading.temperature} °C`;
-          document.getElementById('iotHum').textContent = `${data.reading.humidity} %`;
-          document.getElementById('iotSoil').textContent = `${data.reading.soil_moisture} %`;
-          document.getElementById('iotPh').textContent = `${data.reading.ph}`;
-          document.getElementById('iotPump').textContent = data.reading.pump_status || 'AUTO';
-          document.getElementById('iotUpdatedAt').textContent =
+          latestIot = data.reading;
+          document.getElementById('valTemp').textContent = `${data.reading.temperature} °C`;
+          document.getElementById('valHum').textContent = `${data.reading.humidity} %`;
+          document.getElementById('valSoil').textContent = `${data.reading.soil_moisture} %`;
+          document.getElementById('valPh').textContent = `${data.reading.ph}`;
+          document.getElementById('valPump').textContent = data.reading.pump_status || 'AUTO';
+          document.getElementById('telemetryTime').textContent =
             `Updated: ${new Date(data.reading.created_at || Date.now()).toLocaleTimeString()}`;
         }
       } catch (_) {}
     }
 
-    async function loadAdminUsers() {
-      try {
-        const data = await apiFetch('/api/users');
-        const tbody = document.getElementById('adminUsersBody');
-        tbody.innerHTML = (data.users || [])
-          .map(
-            (u) => `
-            <tr>
-              <td>${u.name || '-'}</td>
-              <td><span class="badge badge-delivered">${u.role || 'BUYER'}</span></td>
-              <td>${u.email || '-'}</td>
-              <td>${u.phone || '-'}</td>
-              <td>${u.address || '-'}</td>
-            </tr>
-          `
-          )
-          .join('');
-      } catch (_) {}
-    }
-
-    // ============================================================
-    // 8. MULTILINGUAL VOICE ASSISTANT
-    // ============================================================
     function speakFarmStatus() {
-      if (!('speechSynthesis' in window)) return alert('Speech synthesis not supported in this browser.');
-      const text = `Farm telemetry status: Temperature ${latestTelemetry.temperature} degrees Celsius, Humidity ${latestTelemetry.humidity} percent, Soil moisture ${latestTelemetry.soil_moisture} percent, Water pump is ${latestTelemetry.pump_status}. You currently have ${ordersCache.length} active orders.`;
-      const utter = new SpeechSynthesisUtterance(text);
-      utter.lang = currentLang === 'ta' ? 'ta-IN' : currentLang === 'hi' ? 'hi-IN' : 'en-IN';
+      if (!('speechSynthesis' in window)) return;
+      const msg = `Farm status: Temperature ${latestIot.temperature} degrees, Humidity ${latestIot.humidity} percent, Soil moisture ${latestIot.soil_moisture} percent, Pump ${latestIot.pump_status}.`;
+      const utter = new SpeechSynthesisUtterance(msg);
+      utter.lang = activeLang === 'ta' ? 'ta-IN' : activeLang === 'hi' ? 'hi-IN' : 'en-IN';
       window.speechSynthesis.speak(utter);
     }
 
     function startVoiceRecognition() {
-      const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
-      if (!SpeechRecognition) return alert('Voice recognition is supported in Chrome and Edge browsers.');
-      const recognition = new SpeechRecognition();
-      recognition.lang = currentLang === 'ta' ? 'ta-IN' : currentLang === 'hi' ? 'hi-IN' : 'en-IN';
-      recognition.onresult = (event) => {
-        const transcript = event.results[0][0].transcript.toLowerCase();
-        if (transcript.includes('logout') || transcript.includes('வெளியேறு')) {
-          logout();
-        } else if (transcript.includes('order') || transcript.includes('ஆர்டர்')) {
-          loadOrders();
-          speakFarmStatus();
-        } else {
-          speakFarmStatus();
-        }
+      const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+      if (!SR) return alert('Voice commands are supported in Chrome and Edge browsers.');
+      const rec = new SR();
+      rec.lang = activeLang === 'ta' ? 'ta-IN' : activeLang === 'hi' ? 'hi-IN' : 'en-IN';
+      rec.onresult = (e) => {
+        const text = e.results[0][0].transcript.toLowerCase();
+        if (text.includes('logout') || text.includes('வெளியேறு')) logout();
+        else if (text.includes('order') || text.includes('ஆர்டர்')) loadOrders();
+        else speakFarmStatus();
       };
-      recognition.start();
+      rec.start();
     }
 
-    // ============================================================
-    // 9. PWA SERVICE WORKER & ONE-CLICK MOBILE/LAPTOP INSTALL
-    // ============================================================
+    // PWA Mobile & Laptop App Installation
     if ('serviceWorker' in navigator) {
       window.addEventListener('load', () => {
-        navigator.serviceWorker.register('/sw.js').catch((err) => {
-          console.warn('SW registration failed:', err);
-        });
+        navigator.serviceWorker.register('/sw.js').catch(() => {});
       });
     }
 
-    let deferredInstallPrompt = null;
+    let deferredPrompt = null;
     window.addEventListener('beforeinstallprompt', (e) => {
       e.preventDefault();
-      deferredInstallPrompt = e;
-      const btn = document.getElementById('installAppBtn');
-      if (btn) btn.style.display = 'inline-flex';
-    });
-
-    window.addEventListener('appinstalled', () => {
-      deferredInstallPrompt = null;
-      const btn = document.getElementById('installAppBtn');
-      if (btn) btn.style.display = 'none';
+      deferredPrompt = e;
     });
 
     async function triggerAppInstall() {
-      if (deferredInstallPrompt) {
-        deferredInstallPrompt.prompt();
-        const { outcome } = await deferredInstallPrompt.userChoice;
-        if (outcome === 'accepted') deferredInstallPrompt = null;
+      if (deferredPrompt) {
+        deferredPrompt.prompt();
+        await deferredPrompt.userChoice;
+        deferredPrompt = null;
         return;
       }
-
       const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent);
       if (isIOS) {
-        alert(
-          'To install AgriVoice on iPhone/iPad:\n' +
-          '1. Tap the Share button (square with upward arrow) at the bottom of Safari.\n' +
-          '2. Scroll down and tap "Add to Home Screen".\n' +
-          '3. Tap "Add" in the top-right corner.'
-        );
+        alert('To install AgriVoice on iPhone/iPad:\n1. Tap the Share button at the bottom of Safari.\n2. Tap "Add to Home Screen".');
       } else {
         alert(
-          'To install AgriVoice as an App Shortcut:\n' +
-          '• Laptop (Chrome/Edge): Click the Install icon (⊕ or computer with arrow) on the right side of the address bar, or open Menu (⋮) → Apps → Install this site as an app.\n' +
-          '• Android Chrome: Tap Menu (⋮) → "Install app" or "Add to Home screen".'
+          'To install AgriVoice App Shortcut:\n' +
+          '• Laptop (Chrome/Edge): Click the Install icon on the right side of the address bar, or Menu (⋮) → Apps → Install this site as an app.\n' +
+          '• Android Chrome: Tap Menu (⋮) → "Install app".'
         );
       }
     }
 
-    // Boot App
-    initApp();
+    renderApp();
   </script>
 </body>
 </html>
