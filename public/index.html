@@ -11,7 +11,7 @@
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-  <meta name="apple-mobile-web-app-title" content="AgriVoice" />
+  <meta name="apple-mobile-web-app-title" content="Uzhavan Connect" />
   <link rel="apple-touch-icon" href="/icon-192.png" />
 
   <style>
@@ -406,6 +406,27 @@
       font-size: 0.84rem;
     }
 
+    /* Gallery File Picker Button */
+    .gallery-picker-btn {
+      background: #113626;
+      border: 1px dashed #10b981;
+      color: #a7f3d0;
+      padding: 10px 12px;
+      border-radius: 8px;
+      cursor: pointer;
+      text-align: center;
+      font-size: 0.88rem;
+      font-weight: 600;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      display: block;
+    }
+
+    .gallery-picker-btn:hover {
+      background: #164430;
+    }
+
     /* Marketplace Grid */
     .crops-grid {
       display: grid;
@@ -713,18 +734,29 @@
       </div>
     </div>
 
-    <!-- 5. FARMER CROP LISTING FORM (FARMER & ADMIN) -->
+    <!-- 5. FARMER CROP LISTING FORM (FARMER & ADMIN — WITH GALLERY PHOTO PICKER) -->
     <div id="farmerAddCropPanel" class="panel hidden">
       <div class="panel-header">
         <div class="panel-title">🌾 Add Produce to Marketplace</div>
       </div>
-      <form onsubmit="handleAddCrop(event)" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;">
+      <form onsubmit="handleAddCrop(event)" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(165px,1fr));gap:10px;align-items:center;">
         <input type="text" id="cropName" required placeholder="Crop Name (e.g. Rice)" />
         <input type="number" id="cropPrice" required min="1" step="0.5" placeholder="Price ₹ / kg" />
         <input type="number" id="cropQty" required min="1" value="50" placeholder="Quantity (kg)" />
-        <input type="url" id="cropImg" placeholder="Image URL (optional)" />
+
+        <!-- Gallery / Camera File Picker -->
+        <label for="cropFile" class="gallery-picker-btn">
+          📷 <span id="cropFileLabel">Photo from Gallery</span>
+        </label>
+        <input type="file" id="cropFile" accept="image/*" class="hidden" onchange="previewGalleryFile(this, 'cropPreviewImg', 'cropFileLabel')" />
+
+        <input type="url" id="cropImg" placeholder="Or Image URL (optional)" />
         <button type="submit" class="btn-submit" style="margin-top:0;">+ Add Crop</button>
       </form>
+      <div id="cropPreviewWrap" class="hidden" style="margin-top:10px;display:flex;align-items:center;gap:10px;">
+        <img id="cropPreviewImg" src="" alt="Preview" style="width:64px;height:64px;object-fit:cover;border-radius:8px;border:1px solid #10b981;" />
+        <span style="font-size:0.82rem;color:#6ee7b7;">Gallery photo selected and ready to upload</span>
+      </div>
     </div>
 
     <!-- 6. DIRECT FROM FARM — MARKETPLACE (CASH ON DELIVERY) -->
@@ -733,7 +765,7 @@
         <div>
           <div class="panel-title">🛒 <span data-i18n="marketplaceTitle">Direct From Farm — Marketplace (Cash on Delivery)</span></div>
           <p style="font-size:0.84rem;color:#a7f3d0;margin-top:4px;">
-            Buy fresh produce directly from verified AgriVoice farmers with real-time delivery tracking.
+            Buy fresh produce directly from verified Uzhavan farmers with real-time delivery tracking.
           </p>
         </div>
       </div>
@@ -821,7 +853,7 @@
         unit: 'kg',
         quantity: 100,
         farmer_name: 'Verified Farmer',
-        image_url: 'https://images.unsplash.com/photo-1586201375761-83865001e31c?auto=format&fit=crop&w=600&q=80'
+        image_url: 'https://upload.wikimedia.org/wikipedia/commons/thumb/3/3e/Finger_millet_grains.jpg/640px-Finger_millet_grains.jpg'
       },
       {
         id: 'crop-rice',
@@ -830,7 +862,7 @@
         unit: 'kg',
         quantity: 200,
         farmer_name: 'Verified Farmer',
-        image_url: 'https://images.unsplash.com/photo-1536304993881-ff6e9eefa2a6?auto=format&fit=crop&w=600&q=80'
+        image_url: 'https://images.unsplash.com/photo-1586201375761-83865001e31c?auto=format&fit=crop&w=600&q=80'
       },
       {
         id: 'crop-tomatoes',
@@ -899,7 +931,57 @@
       return data;
     }
 
-    // Auth Handlers
+    // ============================================================
+    // GALLERY IMAGE COMPRESSION & PREVIEW HELPERS
+    // ============================================================
+    function compressImageFile(file, maxWidth = 800, quality = 0.78) {
+      return new Promise((resolve, reject) => {
+        if (!file) return resolve('');
+        const reader = new FileReader();
+        reader.onerror = () => reject(new Error('Failed to read selected image.'));
+        reader.onload = (ev) => {
+          const img = new Image();
+          img.onerror = () => reject(new Error('Invalid image file.'));
+          img.onload = () => {
+            const scale = Math.min(1, maxWidth / img.width);
+            const canvas = document.createElement('canvas');
+            canvas.width = Math.round(img.width * scale);
+            canvas.height = Math.round(img.height * scale);
+            const ctx = canvas.getContext('2d');
+            ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+            resolve(canvas.toDataURL('image/jpeg', quality));
+          };
+          img.src = ev.target.result;
+        };
+        reader.readAsDataURL(file);
+      });
+    }
+
+    async function previewGalleryFile(inputEl, previewImgId, labelId) {
+      const file = inputEl.files && inputEl.files[0];
+      const labelEl = document.getElementById(labelId);
+      const imgEl = document.getElementById(previewImgId);
+      const wrapEl = document.getElementById('cropPreviewWrap');
+
+      if (!file) {
+        if (labelEl) labelEl.textContent = 'Photo from Gallery';
+        if (wrapEl) wrapEl.classList.add('hidden');
+        return;
+      }
+
+      if (labelEl) labelEl.textContent = file.name;
+      try {
+        const dataUrl = await compressImageFile(file);
+        if (imgEl) imgEl.src = dataUrl;
+        if (wrapEl && previewImgId === 'cropPreviewImg') wrapEl.classList.remove('hidden');
+      } catch (err) {
+        alert(err.message);
+      }
+    }
+
+    // ============================================================
+    // AUTH HANDLERS
+    // ============================================================
     function switchAuthTab(tab) {
       document.getElementById('loginForm').classList.toggle('hidden', tab !== 'login');
       document.getElementById('registerForm').classList.toggle('hidden', tab !== 'register');
@@ -996,7 +1078,9 @@
       renderApp();
     }
 
-    // Initialize Role View
+    // ============================================================
+    // INITIALIZE ROLE VIEW
+    // ============================================================
     function renderApp() {
       const loggedIn = Boolean(currentUser && currentUser.email);
       document.getElementById('authSection').classList.toggle('hidden', loggedIn);
@@ -1038,7 +1122,9 @@
       }, 15000);
     }
 
-    // Cross-Role Orders Loader
+    // ============================================================
+    // CROSS-ROLE ORDERS LOADER
+    // ============================================================
     async function loadOrders() {
       if (!currentUser) return;
       const role = String(currentUser.role || 'BUYER').toUpperCase();
@@ -1159,475 +1245,4 @@
               <div class="order-btns">
                 ${
                   (role === 'FARMER' || role === 'ADMIN') && st === 'Pending'
-                    ? `<button class="btn-done" onclick="updateOrderStatus('${o.id}', 'Ready for Pickup')">📦 Ready for Pickup</button>`
-                    : ''
-                }
-                ${
-                  role === 'ADMIN'
-                    ? `<button class="btn-edit" onclick="openEditOrderModal('${o.id}')">✏️ Edit Order</button>
-                       <button class="btn-del" onclick="deleteOrder('${o.id}')">🗑️ Delete Order</button>`
-                    : ''
-                }
-              </div>
-            </div>
-          `;
-        })
-        .join('');
-    }
-
-    async function claimOrder(orderId) {
-      try {
-        await apiRequest(`/api/orders/${orderId}/claim`, {
-          method: 'POST',
-          body: JSON.stringify({
-            delivery_person_id: currentUser.id,
-            delivery_person_name: currentUser.name,
-            delivery_person_phone: currentUser.phone || ''
-          })
-        });
-        alert('Order claimed! Farmer & Buyer phone numbers are now visible.');
-        loadOrders();
-      } catch (err) {
-        alert(err.message);
-      }
-    }
-
-    async function updateOrderStatus(orderId, status) {
-      try {
-        await apiRequest(`/api/orders/${orderId}/status`, {
-          method: 'PATCH',
-          body: JSON.stringify({ status, delivery_status: status })
-        });
-        loadOrders();
-      } catch (err) {
-        alert(err.message);
-      }
-    }
-
-    async function deleteOrder(orderId) {
-      if (!confirm('Are you sure you want to permanently delete this order?')) return;
-      try {
-        await apiRequest(`/api/orders/${orderId}?actor_role=${currentUser.role}`, {
-          method: 'DELETE'
-        });
-        loadOrders();
-      } catch (err) {
-        alert(err.message);
-      }
-    }
-
-    // Marketplace Crops (Farmer & Admin Edit/Delete Permissions)
-    async function loadProducts() {
-      try {
-        const data = await apiRequest('/api/products');
-        const rows = Array.isArray(data.products) ? data.products : [];
-        productsList = rows.length > 0 ? rows : DEFAULT_CROPS;
-      } catch (_) {
-        productsList = DEFAULT_CROPS;
-      }
-      renderCropsGrid();
-    }
-
-    function renderCropsGrid() {
-      const grid = document.getElementById('cropsGrid');
-      const role = String(currentUser?.role || '').toUpperCase();
-      const myId = String(currentUser?.id || '');
-
-      grid.innerHTML = productsList
-        .map((p, idx) => {
-          const fallback = DEFAULT_CROPS[idx % DEFAULT_CROPS.length].image_url;
-          const img = p.image_url || fallback;
-          const isRealDbRow = !String(p.id).startsWith('crop-');
-          const canManageCrop =
-            isRealDbRow &&
-            (role === 'ADMIN' || (role === 'FARMER' && (!p.farmer_id || String(p.farmer_id) === myId)));
-
-          return `
-            <div class="crop-card">
-              <img src="${img}" alt="${p.name}" onerror="this.src='${fallback}'" />
-              <div class="crop-info">
-                <div>
-                  <h4>${p.name}</h4>
-                  <p class="crop-price">₹${p.price} / ${p.unit || 'kg'}</p>
-                  <p style="font-size:0.78rem;color:#9ca3af;margin-top:3px;">
-                    Farmer: ${p.farmer_name || 'Verified Farmer'} • Stock: ${p.quantity || 50} ${p.unit || 'kg'}
-                  </p>
-                </div>
-                <div style="display:flex;flex-wrap:wrap;gap:6px;">
-                  <button class="btn-submit" style="margin-top:0;flex:1;" onclick="addToBasket('${p.id}')">
-                    + Add to Basket
-                  </button>
-                  ${
-                    canManageCrop
-                      ? `<button class="btn-edit" onclick="openEditCropModal('${p.id}')">✏️ Edit</button>
-                         <button class="btn-del" onclick="deleteCrop('${p.id}')">🗑️</button>`
-                      : ''
-                  }
-                </div>
-              </div>
-            </div>
-          `;
-        })
-        .join('');
-    }
-
-    async function handleAddCrop(e) {
-      e.preventDefault();
-      try {
-        await apiRequest('/api/products', {
-          method: 'POST',
-          body: JSON.stringify({
-            name: document.getElementById('cropName').value.trim(),
-            price: Number(document.getElementById('cropPrice').value),
-            quantity: Number(document.getElementById('cropQty').value),
-            image_url: document.getElementById('cropImg').value.trim(),
-            farmer_id: currentUser.id,
-            farmer_name: currentUser.name,
-            farmer_phone: currentUser.phone || ''
-          })
-        });
-        e.target.reset();
-        alert('Crop added to marketplace!');
-        loadProducts();
-      } catch (err) {
-        alert(err.message);
-      }
-    }
-
-    async function deleteCrop(cropId) {
-      if (!confirm('Delete this crop from the marketplace?')) return;
-      try {
-        await apiRequest(
-          `/api/products/${cropId}?actor_role=${currentUser.role}&actor_id=${encodeURIComponent(currentUser.id || '')}`,
-          { method: 'DELETE' }
-        );
-        loadProducts();
-      } catch (err) {
-        alert(err.message);
-      }
-    }
-
-    // Admin Users Table
-    async function loadUsers() {
-      try {
-        const data = await apiRequest('/api/users');
-        usersList = Array.isArray(data.users) ? data.users : [];
-        const tbody = document.getElementById('adminUsersTable');
-        tbody.innerHTML = usersList
-          .map(
-            (u) => `
-            <tr>
-              <td>${u.name || '-'}</td>
-              <td><span class="status-tag tag-delivered">${u.role || 'BUYER'}</span></td>
-              <td>${u.email || '-'}</td>
-              <td>${u.phone || '-'}</td>
-              <td>${u.address || '-'}</td>
-              <td style="white-space:nowrap;">
-                <button class="btn-edit" onclick="openEditUserModal('${u.id}')">✏️ Edit</button>
-                <button class="btn-del" onclick="deleteUser('${u.id}')">🗑️</button>
-              </td>
-            </tr>
-          `
-          )
-          .join('');
-      } catch (_) {}
-    }
-
-    async function deleteUser(userId) {
-      if (String(userId) === String(currentUser.id)) {
-        return alert('You cannot delete your own active Admin account.');
-      }
-      if (!confirm('Delete this user account permanently?')) return;
-      try {
-        await apiRequest(`/api/users/${userId}?actor_role=${currentUser.role}`, { method: 'DELETE' });
-        loadUsers();
-      } catch (err) {
-        alert(err.message);
-      }
-    }
-
-    // Universal Edit Modal (Crop / Order / User)
-    function openEditCropModal(cropId) {
-      const crop = productsList.find((p) => String(p.id) === String(cropId));
-      if (!crop) return;
-      currentEditContext = { type: 'crop', id: crop.id };
-      document.getElementById('editModalTitle').textContent = `Edit Crop: ${crop.name}`;
-      document.getElementById('editModalFields').innerHTML = `
-        <div class="field"><label>Crop Name</label><input id="edCropName" value="${crop.name || ''}" required /></div>
-        <div class="field"><label>Price (₹ per kg)</label><input id="edCropPrice" type="number" step="0.5" value="${crop.price || 0}" required /></div>
-        <div class="field"><label>Quantity (kg)</label><input id="edCropQty" type="number" value="${crop.quantity || 50}" required /></div>
-        <div class="field"><label>Image URL</label><input id="edCropImg" value="${crop.image_url || ''}" /></div>
-      `;
-      document.getElementById('editModal').classList.remove('hidden');
-    }
-
-    function openEditOrderModal(orderId) {
-      const order = ordersList.find((o) => String(o.id) === String(orderId));
-      if (!order) return;
-      currentEditContext = { type: 'order', id: order.id };
-      document.getElementById('editModalTitle').textContent = `Edit Order #${order.order_code || ''}`;
-      document.getElementById('editModalFields').innerHTML = `
-        <div class="field"><label>Buyer Name</label><input id="edOrdBuyer" value="${order.buyer_name || ''}" /></div>
-        <div class="field"><label>Buyer Phone</label><input id="edOrdPhone" value="${order.buyer_phone || ''}" /></div>
-        <div class="field"><label>Delivery Address</label><input id="edOrdAddr" value="${order.address || order.delivery_address || ''}" /></div>
-        <div class="field"><label>Total Amount (₹)</label><input id="edOrdTotal" type="number" step="0.01" value="${order.total_amount || 0}" /></div>
-        <div class="field"><label>Order Status</label>
-          <select id="edOrdStatus">
-            <option value="Pending" ${order.status === 'Pending' ? 'selected' : ''}>Pending</option>
-            <option value="Ready for Pickup" ${order.status === 'Ready for Pickup' ? 'selected' : ''}>Ready for Pickup</option>
-            <option value="Out for Delivery" ${order.status === 'Out for Delivery' ? 'selected' : ''}>Out for Delivery</option>
-            <option value="Delivered" ${order.status === 'Delivered' ? 'selected' : ''}>Delivered</option>
-          </select>
-        </div>
-        <div class="field"><label>Delivery Partner Name</label><input id="edOrdDriver" value="${order.delivery_person_name || ''}" /></div>
-      `;
-      document.getElementById('editModal').classList.remove('hidden');
-    }
-
-    function openEditUserModal(userId) {
-      const user = usersList.find((u) => String(u.id) === String(userId));
-      if (!user) return;
-      currentEditContext = { type: 'user', id: user.id };
-      document.getElementById('editModalTitle').textContent = `Edit User: ${user.name}`;
-      document.getElementById('editModalFields').innerHTML = `
-        <div class="field"><label>Name</label><input id="edUsrName" value="${user.name || ''}" required /></div>
-        <div class="field"><label>Email</label><input id="edUsrEmail" type="email" value="${user.email || ''}" required /></div>
-        <div class="field"><label>Phone</label><input id="edUsrPhone" value="${user.phone || ''}" /></div>
-        <div class="field"><label>Role</label>
-          <select id="edUsrRole">
-            <option value="BUYER" ${user.role === 'BUYER' ? 'selected' : ''}>BUYER</option>
-            <option value="FARMER" ${user.role === 'FARMER' ? 'selected' : ''}>FARMER</option>
-            <option value="DELIVERY" ${user.role === 'DELIVERY' ? 'selected' : ''}>DELIVERY</option>
-            <option value="ADMIN" ${user.role === 'ADMIN' ? 'selected' : ''}>ADMIN</option>
-          </select>
-        </div>
-        <div class="field"><label>Address</label><input id="edUsrAddr" value="${user.address || ''}" /></div>
-      `;
-      document.getElementById('editModal').classList.remove('hidden');
-    }
-
-    function closeEditModal() {
-      currentEditContext = null;
-      document.getElementById('editModal').classList.add('hidden');
-    }
-
-    async function submitEditModal(e) {
-      e.preventDefault();
-      if (!currentEditContext) return;
-      try {
-        if (currentEditContext.type === 'crop') {
-          await apiRequest(`/api/products/${currentEditContext.id}`, {
-            method: 'PUT',
-            body: JSON.stringify({
-              actor_role: currentUser.role,
-              actor_id: currentUser.id,
-              name: document.getElementById('edCropName').value.trim(),
-              price: Number(document.getElementById('edCropPrice').value),
-              quantity: Number(document.getElementById('edCropQty').value),
-              image_url: document.getElementById('edCropImg').value.trim()
-            })
-          });
-          loadProducts();
-        } else if (currentEditContext.type === 'order') {
-          await apiRequest(`/api/orders/${currentEditContext.id}`, {
-            method: 'PUT',
-            body: JSON.stringify({
-              actor_role: currentUser.role,
-              buyer_name: document.getElementById('edOrdBuyer').value.trim(),
-              buyer_phone: document.getElementById('edOrdPhone').value.trim(),
-              address: document.getElementById('edOrdAddr').value.trim(),
-              total_amount: Number(document.getElementById('edOrdTotal').value),
-              status: document.getElementById('edOrdStatus').value,
-              delivery_person_name: document.getElementById('edOrdDriver').value.trim()
-            })
-          });
-          loadOrders();
-        } else if (currentEditContext.type === 'user') {
-          await apiRequest(`/api/users/${currentEditContext.id}`, {
-            method: 'PUT',
-            body: JSON.stringify({
-              actor_role: currentUser.role,
-              name: document.getElementById('edUsrName').value.trim(),
-              email: document.getElementById('edUsrEmail').value.trim(),
-              phone: document.getElementById('edUsrPhone').value.trim(),
-              role: document.getElementById('edUsrRole').value,
-              address: document.getElementById('edUsrAddr').value.trim()
-            })
-          });
-          loadUsers();
-        }
-        closeEditModal();
-      } catch (err) {
-        alert(err.message);
-      }
-    }
-
-    // Basket & Checkout
-    function toggleCart(open) {
-      document.getElementById('cartDrawer').classList.toggle('open', open);
-    }
-
-    function addToBasket(id) {
-      const item = productsList.find((p) => String(p.id) === String(id));
-      if (!item) return;
-      const found = cart.find((c) => String(c.id) === String(id));
-      if (found) {
-        found.quantity += 1;
-      } else {
-        cart.push({
-          id: item.id,
-          name: item.name,
-          price: Number(item.price),
-          quantity: 1,
-          farmer_id: item.farmer_id || '',
-          farmer_name: item.farmer_name || 'Verified Farmer',
-          farmer_phone: item.farmer_phone || ''
-        });
-      }
-      localStorage.setItem('agrivoice_cart', JSON.stringify(cart));
-      updateBasketUI();
-      toggleCart(true);
-    }
-
-    function removeFromBasket(id) {
-      cart = cart.filter((c) => String(c.id) !== String(id));
-      localStorage.setItem('agrivoice_cart', JSON.stringify(cart));
-      updateBasketUI();
-    }
-
-    function updateBasketUI() {
-      const count = cart.reduce((sum, it) => sum + it.quantity, 0);
-      const total = cart.reduce((sum, it) => sum + it.price * it.quantity, 0);
-      document.getElementById('cartCount').textContent = count;
-      document.getElementById('basketTotal').textContent = total.toFixed(2);
-
-      const list = document.getElementById('basketList');
-      if (cart.length === 0) {
-        list.innerHTML = `<p style="color:#9ca3af;font-size:0.9rem;">Your basket is empty.</p>`;
-        return;
-      }
-
-      list.innerHTML = cart
-        .map(
-          (it) => `
-          <div class="basket-row">
-            <div>
-              <strong style="text-transform:capitalize;">${it.name}</strong>
-              <div style="font-size:0.82rem;color:#6ee7b7;">
-                ₹${it.price} × ${it.quantity} kg = ₹${(it.price * it.quantity).toFixed(0)}
-              </div>
-            </div>
-            <button style="background:#ef4444;color:#fff;padding:5px 9px;" onclick="removeFromBasket('${it.id}')">✕</button>
-          </div>
-        `
-        )
-        .join('');
-    }
-
-    async function placeOrder() {
-      if (cart.length === 0) return alert('Your basket is empty!');
-      const address = document.getElementById('deliveryAddressInput').value.trim();
-      if (!address) return alert('Please enter your delivery address.');
-
-      const total = cart.reduce((sum, it) => sum + it.price * it.quantity, 0);
-      try {
-        const res = await apiRequest('/api/orders', {
-          method: 'POST',
-          body: JSON.stringify({
-            buyer_id: currentUser.id,
-            buyer_name: currentUser.name,
-            buyer_email: currentUser.email,
-            buyer_phone: currentUser.phone || '',
-            address,
-            items: cart,
-            total_amount: total,
-            payment_method: 'COD'
-          })
-        });
-
-        cart = [];
-        localStorage.removeItem('agrivoice_cart');
-        updateBasketUI();
-        toggleCart(false);
-        alert(res.message || 'Order placed! Delivery partners have been notified in real time.');
-        await loadOrders();
-      } catch (err) {
-        alert(err.message);
-      }
-    }
-
-    // IoT Telemetry & Voice Controls
-    async function loadTelemetry() {
-      try {
-        const data = await apiRequest('/api/iot/latest');
-        if (data.reading) {
-          latestIot = data.reading;
-          document.getElementById('valTemp').textContent = `${data.reading.temperature} °C`;
-          document.getElementById('valHum').textContent = `${data.reading.humidity} %`;
-          document.getElementById('valSoil').textContent = `${data.reading.soil_moisture} %`;
-          document.getElementById('valPh').textContent = `${data.reading.ph}`;
-          document.getElementById('valPump').textContent = data.reading.pump_status || 'AUTO';
-          document.getElementById('telemetryTime').textContent =
-            `Updated: ${new Date(data.reading.created_at || Date.now()).toLocaleTimeString()}`;
-        }
-      } catch (_) {}
-    }
-
-    function speakFarmStatus() {
-      if (!('speechSynthesis' in window)) return;
-      const msg = `Farm status: Temperature ${latestIot.temperature} degrees, Humidity ${latestIot.humidity} percent, Soil moisture ${latestIot.soil_moisture} percent, Pump ${latestIot.pump_status}.`;
-      const utter = new SpeechSynthesisUtterance(msg);
-      utter.lang = activeLang === 'ta' ? 'ta-IN' : activeLang === 'hi' ? 'hi-IN' : 'en-IN';
-      window.speechSynthesis.speak(utter);
-    }
-
-    function startVoiceRecognition() {
-      const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-      if (!SR) return alert('Voice commands are supported in Chrome and Edge browsers.');
-      const rec = new SR();
-      rec.lang = activeLang === 'ta' ? 'ta-IN' : activeLang === 'hi' ? 'hi-IN' : 'en-IN';
-      rec.onresult = (e) => {
-        const text = e.results[0][0].transcript.toLowerCase();
-        if (text.includes('logout') || text.includes('வெளியேறு')) logout();
-        else if (text.includes('order') || text.includes('ஆர்டர்')) loadOrders();
-        else speakFarmStatus();
-      };
-      rec.start();
-    }
-
-    // PWA Mobile & Laptop App Installation
-    if ('serviceWorker' in navigator) {
-      window.addEventListener('load', () => {
-        navigator.serviceWorker.register('/sw.js').catch(() => {});
-      });
-    }
-
-    let deferredPrompt = null;
-    window.addEventListener('beforeinstallprompt', (e) => {
-      e.preventDefault();
-      deferredPrompt = e;
-    });
-
-    async function triggerAppInstall() {
-      if (deferredPrompt) {
-        deferredPrompt.prompt();
-        await deferredPrompt.userChoice;
-        deferredPrompt = null;
-        return;
-      }
-      const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent);
-      if (isIOS) {
-        alert('To install AgriVoice on iPhone/iPad:\n1. Tap the Share button at the bottom of Safari.\n2. Tap "Add to Home Screen".');
-      } else {
-        alert(
-          'To install AgriVoice App Shortcut:\n' +
-          '• Laptop (Chrome/Edge): Click the Install icon on the right side of the address bar, or Menu (⋮) → Apps → Install this site as an app.\n' +
-          '• Android Chrome: Tap Menu (⋮) → "Install app".'
-        );
-      }
-    }
-
-    renderApp();
-  </script>
-</body>
-</html>
+                    ? `<button class="btn-done" onclick="updateOrderStatus('${o.id}', 'Ready for Pickup')">📦
